@@ -1,0 +1,93 @@
+@import "tailwindcss";
+@plugin "@tailwindcss/typography";
+
+@theme {
+  --color-navy-50: #f1f5fb;
+  --color-navy-100: #e1eaf6;
+  --color-navy-200: #c2d4ec;
+  --color-navy-300: #97b6df;
+  --color-navy-400: #6492d0;
+  --color-navy-500: #4376bd;
+  --color-navy-600: #325da0;
+  --color-navy-700: #294c82;
+  --color-navy-800: #1d3a66;
+  --color-navy-900: #12264a;
+  --color-navy-950: #081428;
+
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+  body {
+    @apply bg-white text-slate-700 antialiased;
+  }
+  :focus-visible {
+    @apply rounded-sm outline-2 outline-offset-2 outline-blue-600;
+  }
+  ::selection {
+    @apply bg-blue-600/90 text-white;
+  }
+}
+
+@utility container-page {
+  margin-inline: auto;
+  width: 100%;
+  max-width: 80rem;
+  padding-inline: 1rem;
+  @media (min-width: 640px) {
+    padding-inline: 1.5rem;
+  }
+  @media (min-width: 1024px) {
+    padding-inline: 2rem;
+  }
+}
+
+/* Hero backdrop: deep navy with a soft blue glow */
+.hero-bg {
+  background:
+    radial-gradient(60rem 28rem at 15% -10%, rgba(59, 130, 246, 0.28), transparent 60%),
+    radial-gradient(50rem 24rem at 90% 0%, rgba(29, 78, 216, 0.22), transparent 55%),
+    linear-gradient(180deg, #081428 0%, #0b1c38 100%);
+}
+
+.grid-pattern {
+  background-image:
+    linear-gradient(rgba(148, 163, 184, 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 163, 184, 0.07) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: linear-gradient(180deg, black 40%, transparent 100%);
+}
+
+.ad-slot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  width: 100%;
+}
+
+.ad-label {
+  @apply mb-1 text-center text-[10px] font-medium tracking-widest text-slate-400 uppercase;
+}
+
+/* Print: only the marked area (receipt/invoice preview) is printed */
+@media print {
+  body.printing-tool * {
+    visibility: hidden !important;
+  }
+  body.printing-tool .print-area,
+  body.printing-tool .print-area * {
+    visibility: visible !important;
+  }
+  body.printing-tool .print-area {
+    position: absolute !important;
+    inset: 0 auto auto 0;
+    width: 100%;
+    box-shadow: none !important;
+    border: 0 !important;
+  }
+}
