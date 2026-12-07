@@ -91,16 +91,35 @@ class ApiException(
  * Implemented on HttpURLConnection on purpose: it keeps the APK free of a large HTTP stack,
  * enforces TLS (https-only), applies certificate validation from the platform trust store,
  * and never follows redirects to plain HTTP.
+ *
+ * The single exception to https-only is a loopback/emulator-private host in a **debug** build,
+ * so a developer can run the control plane on their own machine (see docs/BUILD.md). Release
+ * builds reject it, the network security config blocks cleartext there, and private-key
+ * material never reaches the API either way. Being honest about this is better than a build
+ * flag that silently throws on the first request.
  */
 class AjboiApi(
     private val baseUrl: String,
     private val timeoutMs: Int = 12_000,
+    private val allowPrivateCleartext: Boolean = false,
 ) {
 
     init {
-        require(baseUrl.startsWith("https://")) {
+        require(isAllowedBaseUrl(baseUrl)) {
             "AJBOI_API_BASE_URL must use https:// (got $baseUrl)"
         }
+    }
+
+    /** True when this URL is acceptable, applying the debug-only private-host exception. */
+    fun isAllowedBaseUrl(url: String): Boolean {
+        if (url.startsWith("https://")) return true
+        if (!allowPrivateCleartext || !url.startsWith("http://")) return false
+        val host = url.removePrefix("http://")
+            .substringBefore('/')
+            .substringBefore(':')
+            .trim('[', ']')
+            .lowercase()
+        return host == "localhost" || host == "10.0.2.2" || host.startsWith("127.")
     }
 
     suspend fun directory(): DirectoryResponse =
@@ -144,12 +163,15 @@ class AjboiApi(
         parse: (JsonValue) -> T,
         bearer: String? = null,
     ): T = withContext(Dispatchers.IO) {
-        val url = URL(baseUrl.trimEnd('/') + path)
-        check(url.protocol == "https") { "refusing non-TLS request to $url" }
+        val target = baseUrl.trimEnd('/') + path
+        check(isAllowedBaseUrl(target)) { "refusing non-TLS request to $target" }
+        val url = URL(target)
         val conn = (url.openConnection() as HttpURLConnection).apply {
             requestMethod = method
             connectTimeout = timeoutMs
             readTimeout = timeoutMs
+            // Never follow a redirect: the IP-echo services do not use them, and a 30x to
+            // http:// would be a TLS downgrade we must not honour.
             instanceFollowRedirects = false
             setRequestProperty("Accept", "application/json")
             setRequestProperty("User-Agent", "AJBOI-VPN-Android")
@@ -231,6 +253,8 @@ class PublicIpChecker(private val timeoutMs: Int = 6_000) {
         val conn = (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = timeoutMs
             readTimeout = timeoutMs
+            // Never follow a redirect: the IP-echo services do not use them, and a 30x to
+            // http:// would be a TLS downgrade we must not honour.
             instanceFollowRedirects = false
             setRequestProperty("Accept", "application/json")
             setRequestProperty("User-Agent", "AJBOI-VPN-Android")

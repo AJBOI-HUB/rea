@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Release posture: TLS everywhere, platform trust store only, no user-added CAs, no
+  cleartext. The control plane serves HTTPS in production and the app refuses any other
+  scheme (net/AjboiApi.kt), so this file and the client agree by construction.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

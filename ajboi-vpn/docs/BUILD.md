@@ -88,9 +88,28 @@ sudo ./infra/scripts/install-exit-node.sh \
 
 ```bash
 infra/scripts/dev-server.sh up     # real boringtun endpoint + agent on this machine
-cd backend && npm start            # control plane
+cd backend && npm start            # control plane on :8080
 cd android && ./gradlew assembleDebug -PajboiApiBaseUrl=http://10.0.2.2:8080/
 ```
+
+Two things make that URL work, and only in a debug build:
+
+- `net/AjboiApi.kt` accepts plain HTTP only for `localhost`, `127.0.0.1` and `10.0.2.2`, and only
+  when `BuildConfig.DEBUG` is set. A release build rejects the URL at construction time.
+- `app/src/debug/res/xml/network_security_config.xml` permits cleartext for exactly those three
+  hosts. The release config (`app/src/main/res/xml/`) permits none.
+
+On a **physical device** `10.0.2.2` means nothing; use your machine's LAN address instead:
+
+```bash
+# phone and laptop on the same Wi-Fi
+adb reverse tcp:8080 tcp:8080
+./gradlew assembleDebug -PajboiApiBaseUrl=http://127.0.0.1:8080/
+```
+
+`adb reverse` tunnels the port over USB, so the phone still talks to `127.0.0.1` and no LAN
+cleartext exception is needed. For anything beyond local development, put the control plane
+behind TLS and pass its `https://` URL.
 
 ## Verification checklist before shipping
 

@@ -42,8 +42,9 @@ ControlPlaneJsonTest     15 pass   parser: truncation, trailing bytes, nesting, 
                                    plus IPv6 leak-safety must be earned by the issued profile
 ProfileCodecTest          5 pass   at-rest profile: full round-trip, optional fields, fail-closed
 ContractFixturesTest      5 pass   payloads captured from the live control plane (below)
+ApiBaseUrlTest            4 pass   TLS required in release; cleartext only for loopback/emulator in debug
                           --
-                          36 run, 0 failed
+                          40 run, 0 failed
 ```
 
 `ContractFixturesTest` parses bytes produced by `infra/test/contract-capture.mjs`, which boots
@@ -65,6 +66,8 @@ Compiler-surfaced defects fixed while doing this (all in app code, all previousl
 | Settings flows consumed as properties after moving off DataStore                                  | Every settings screen would fail to compile                                                                           |
 | `Connected(ipv6LeakSafe = true)` hardcoded while `allowedIps` can be IPv4-only                    | The UI would tell a user IPv6 was protected while v6 traffic left the device in the clear                             |
 | `Failed` not set when VPN consent was missing on the service path                                 | UI could sit on "Preparing" forever with no actionable error                                                          |
+| No network security config while the docs prescribed an `http://10.0.2.2` local build             | The documented local-dev build would throw on first request, or be blocked as cleartext by the platform               |
+| `onRevoke`/`onDestroy` tore down via a scope they then cancelled                                  | A dying process could leave the WireGuard backend reporting UP                                                        |
 | `kotlinx.serialization` + `androidx.security-crypto` + `androidx.datastore` dependencies          | Removed: replaced by `net/Json.kt`, `DeviceKeyBox`, `SharedPreferences`; smaller APK, one keystore layer              |
 
 ### Control plane — `npm test` (node:test): 41/41 pass

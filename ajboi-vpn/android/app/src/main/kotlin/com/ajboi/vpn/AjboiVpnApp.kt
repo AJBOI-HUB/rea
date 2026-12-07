@@ -45,7 +45,8 @@ class AppContainer(app: Application) {
     val secureStore = SecureConfigStore(app)
     val identity = DeviceIdentityStore(app)
     val registration = RegistrationService(settings, identity)
-    val api = AjboiApi(BuildConfig.API_BASE_URL)
+    // Cleartext to a developer's machine is permitted only in debug builds.
+    val api = AjboiApi(BuildConfig.API_BASE_URL, allowPrivateCleartext = BuildConfig.DEBUG)
     val directory = ServerDirectory(api, settings, app.filesDir)
     val ipChecker = PublicIpChecker()
     val network = NetworkMonitor(app)
