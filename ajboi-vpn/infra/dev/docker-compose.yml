@@ -1,0 +1,55 @@
+# AJBOI VPN — local integration-testing exit node.
+#
+# Brings up a REAL WireGuard server in userspace (boringtun) plus the AJBOI agent, with a
+# generated key pair and a host port you can dial from an emulator or a phone on the LAN.
+#
+#   ./scripts/dev-server.sh            # generates keys + starts the stack
+#   docker compose -f dev/docker-compose.yml logs -f
+#   ./scripts/dev-server.sh down
+#
+# This is for development and QA only. It is not a production deployment.
+name: ajboi-dev
+
+services:
+  boringtun:
+    image: ghcr.io/cloudflare/boringtun:latest
+    container_name: ajboi-boringtun
+    restart: unless-stopped
+    cap_add: [NET_ADMIN]
+    sysctls:
+      net.ipv4.ip_forward: "1"
+    volumes:
+      - ./state/wg0.conf:/etc/wireguard/wg0.conf:ro
+    command: ["wg0", "--foreground", "--disable-drop-privileges"]
+    networks:
+      ajboi:
+        ipv4_address: 10.66.0.1
+    ports:
+      - "51820:51820/udp"
+
+  agent:
+    image: node:22-alpine
+    container_name: ajboi-agent
+    restart: unless-stopped
+    depends_on: [boringtun]
+    working_dir: /app
+    volumes:
+      - ../../infra/agent:/app:ro
+      - ./state:/state
+    environment:
+      AGENT_PORT: "8788"
+      AGENT_HOST: "0.0.0.0"
+      AGENT_INTERFACE: "wg0"
+      # Overridden by scripts/dev-server.sh with a generated value.
+      AGENT_TOKEN: "${AGENT_TOKEN:?AGENT_TOKEN is required}"
+      AGENT_DRY_RUN: "${AGENT_DRY_RUN:-false}"
+    command: ["node", "/app/agent.mjs"]
+    ports:
+      - "8788:8788"
+
+networks:
+  ajboi:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 10.66.0.0/24
