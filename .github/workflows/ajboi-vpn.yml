@@ -126,7 +126,32 @@ jobs:
       # NDK/CMake in "just in case" added minutes to every run for nothing.
       - name: Unit tests
         working-directory: ajboi-vpn/android
-        run: ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace
+        shell: bash
+        run: |
+          set -o pipefail
+          # Tee so the tail can be turned into annotations below even when the task fails
+          # before any test report is written (a compile or resource-merge error).
+          set +e
+          ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace 2>&1 | tee "$RUNNER_TEMP/gradle.log"
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            # Compiler diagnostics (Kotlin `e:` lines, AAPT/Kotlin `error:`) and the causal chain.
+            # Annotations are visible on the check run without opening the raw log, which matters
+            # because "no test report was published" alone cannot distinguish a compile failure
+            # from a resource-merge failure or a dependency-resolution failure.
+            grep -E '^e: |^w: .*error|error:|BadConfig|FAILED|^Caused by:|^\* What went wrong|Execution failed' "$RUNNER_TEMP/gradle.log" \
+              | head -20 > "$RUNNER_TEMP/diag.txt" || true
+            if [ ! -s "$RUNNER_TEMP/diag.txt" ]; then
+              tail -20 "$RUNNER_TEMP/gradle.log" > "$RUNNER_TEMP/diag.txt"
+            fi
+            while IFS= read -r line; do
+              line=${line//'%'/'%25'}
+              line=${line//$'\r'/'%0D'}
+              line=${line//$'\n'/'%0A'}
+              echo "::error title=Gradle::$line"
+            done < "$RUNNER_TEMP/diag.txt"
+          fi
+          exit "$status"
 
       - name: Publish test report
         if: always()
