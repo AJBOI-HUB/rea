@@ -238,18 +238,37 @@ try {
     `expected auth failure, got ${errorRes.status}`,
   );
 
-  mkdirSync(androidTest, { recursive: true });
-  const write = (name, body) => {
-    writeFileSync(
-      path.join(androidTest, name),
-      body.endsWith("\n") ? body : `${body}\n`,
-      "utf8",
-    );
+  // Volatile values (timestamps, generated ids, per-run leases) are pinned so that
+  // re-running the capture produces a reviewable diff only when the schema itself changes.
+  // Field presence and shapes stay exactly as the server emitted them.
+  const pin = (value) =>
+    JSON.stringify(value, null, 2).replace(/\n/g, "\n") + "\n";
+
+  const pinnedDirectory = {
+    ...directory,
+    generatedAt: "2026-01-01T00:00:00.000Z",
+    servers: directory.servers.map((s) => ({
+      ...s,
+      lastHealthAt: "2026-01-01T00:00:00.000Z",
+    })),
   };
-  write("directory.json", dirBody);
-  write("peer.json", peerBody);
-  write("register.json", registerBody);
-  write("error.json", errorBody);
+  const pinnedPeer = {
+    ...peer,
+    configId: "cfg_contractfixture",
+    // Per-issue random secret; shape is what the client contract cares about.
+    presharedKey: "q83vEjRWeJA1Qq6cQ0m6n8kZzGcC0mYw2XjGf0oYh1I=",
+    issuedAt: 1767225600,
+    expiresAt: 1767268800,
+  };
+  const pinnedRegister = { ...register, deviceId: "dev_contractfixture" };
+
+  mkdirSync(androidTest, { recursive: true });
+  const write = (name, value) =>
+    writeFileSync(path.join(androidTest, name), pin(value), "utf8");
+  write("directory.json", pinnedDirectory);
+  write("peer.json", pinnedPeer);
+  write("register.json", pinnedRegister);
+  write("error.json", JSON.parse(errorBody));
 
   console.log(
     `captured contract fixtures from the live control plane: ${dirBody.length}B directory, ${peerBody.length}B peer, ${errorBody.length}B error`,
