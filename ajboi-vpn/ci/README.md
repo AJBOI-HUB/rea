@@ -65,3 +65,25 @@ That gap was not theoretical. The first real build found three defects the stubs
   which does not compile because that property is `@Composable`.
 
 Both are fixed and the job is green (40 tests, 0 failures, 14 MB debug APK).
+
+## Getting the APK out of CI
+
+The `ajboi-vpn-debug-apk` artifact on the run page is the normal route. If the environment
+doing the download cannot reach GitHub's artifact blob host (`productionresultssa*.blob.core
+.windows.net`) but _can_ reach github.com, publish the APK as a git tag instead:
+
+```bash
+gh workflow run ajboi-vpn.yml --ref <branch> -f publish_apk_tag=apk-<label>
+# wait for the run, then:
+git fetch origin refs/tags/apk-<label>
+git archive apk-<label> ajboi-vpn-debug.apk | tar -x
+```
+
+The tag holds a single-commit tree containing only the APK, so the fetch costs one object and
+never touches branch history. The step is gated on that input, refuses tags that do not start
+with `apk-`, and the `contents: write` permission it needs is scoped to the android job alone.
+Delete the tag when the download is done if repository size matters:
+
+```bash
+git push origin --delete refs/tags/apk-<label>
+```
