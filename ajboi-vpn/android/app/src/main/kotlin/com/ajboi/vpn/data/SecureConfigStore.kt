@@ -2,10 +2,6 @@ package com.ajboi.vpn.data
 
 import android.content.Context
 import android.util.Log
-import androidx.security.crypto.EncryptedFile
-import androidx.security.crypto.MasterKey
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 import java.io.File
 
 /**
@@ -15,7 +11,6 @@ import java.io.File
  * placed in a notification, never included in an intent extra, and never sent anywhere
  * except into the in-process userspace WireGuard configuration string.
  */
-@Serializable
 data class WireGuardProfile(
     val serverId: String,
     val interfaceAddress: String,       // e.g. 10.66.0.2/32
@@ -55,6 +50,64 @@ data class WireGuardProfile(
     fun isExpired(nowEpochSeconds: Long = System.currentTimeMillis() / 1000): Boolean =
         expiresAtEpochSeconds > 0 && nowEpochSeconds >= expiresAtEpochSeconds
 
+    /**
+     * Encode to a stable, versioned text form for encrypted-at-rest storage.
+     * Line-oriented so the format is readable in a post-mortem without tooling, and versioned
+     * so a future field addition can migrate instead of failing closed.
+     */
+    fun encode(): String = buildString {
+        appendLine("v=1")
+        appendLine("serverId=$serverId")
+        appendLine("interfaceAddress=$interfaceAddress")
+        appendLine("interfaceAddressV6=${interfaceAddressV6.orEmpty()}")
+        appendLine("privateKey=$privateKeyBase64")
+        appendLine("peerPublicKey=$peerPublicKeyBase64")
+        appendLine("presharedKey=${presharedKeyBase64.orEmpty()}")
+        appendLine("endpoint=$endpoint")
+        appendLine("allowedIps=${allowedIps.joinToString(",")}")
+        appendLine("dnsServers=${dnsServers.joinToString(",")}")
+        appendLine("mtu=$mtu")
+        appendLine("persistentKeepalive=${persistentKeepalive?.toString().orEmpty()}")
+        appendLine("issuedAt=$issuedAtEpochSeconds")
+        appendLine("expiresAt=$expiresAtEpochSeconds")
+    }
+
+    companion object {
+        const val FORMAT_VERSION = "1"
+
+        /**
+         * Parse the versioned at-rest form produced by [encode]. Anything unexpected throws:
+         * a profile that cannot be fully understood must never be handed to the tunnel.
+         */
+        fun decode(text: String): WireGuardProfile {
+            val fields = text.lineSequence()
+                .filter { it.isNotBlank() }
+                .mapNotNull { line ->
+                    val at = line.indexOf('=')
+                    if (at <= 0) null else line.substring(0, at) to line.substring(at + 1)
+                }
+                .toMap()
+            require(fields["v"] == FORMAT_VERSION) { "unsupported profile format" }
+            fun required(key: String): String =
+                fields[key]?.takeIf { it.isNotEmpty() } ?: throw IllegalArgumentException("missing $key")
+            return WireGuardProfile(
+                serverId = required("serverId"),
+                interfaceAddress = required("interfaceAddress"),
+                interfaceAddressV6 = fields["interfaceAddressV6"]?.takeIf { it.isNotEmpty() },
+                privateKeyBase64 = required("privateKey"),
+                peerPublicKeyBase64 = required("peerPublicKey"),
+                presharedKeyBase64 = fields["presharedKey"]?.takeIf { it.isNotEmpty() },
+                endpoint = required("endpoint"),
+                allowedIps = required("allowedIps").split(',').filter { it.isNotBlank() },
+                dnsServers = required("dnsServers").split(',').filter { it.isNotBlank() },
+                mtu = fields["mtu"]?.toIntOrNull() ?: 1380,
+                persistentKeepalive = fields["persistentKeepalive"]?.toIntOrNull(),
+                issuedAtEpochSeconds = fields["issuedAt"]?.toLongOrNull() ?: 0L,
+                expiresAtEpochSeconds = fields["expiresAt"]?.toLongOrNull() ?: 0L,
+            )
+        }
+    }
+
     override fun toString(): String =
         "WireGuardProfile(serverId=$serverId, endpoint=$endpoint, address=$interfaceAddress, " +
             "issuedAt=$issuedAtEpochSeconds, expiresAt=$expiresAtEpochSeconds)"
@@ -63,9 +116,15 @@ data class WireGuardProfile(
 /**
  * Encrypted-on-disk storage for WireGuard profiles.
  *
- * Two layers:
- *  1. Android Keystore-backed AES key ("ajboi_peer_key") used to seal the serialized profile.
- *  2. Jetpack Security [EncryptedFile] (AES-256-GCM, keystore master key) as the container.
+ * One layer, and it is the strongest one Android offers to a normal app: the profile is sealed
+ * with AES-256-GCM under a non-exportable [DeviceKeyBox] key that lives in the TEE/StrongBox.
+ * Root or a physical extraction yields ciphertext only, and nothing outside this process can ask
+ * the Keystore to decrypt it.
+ *
+ * Wrapping that in Jetpack Security's EncryptedFile would add a second keystore key that protects
+ * a blob already protected by the first — more key material, more ways to fail closed, no added
+ * confidentiality. The file is written to `noBackupFilesDir` so a backup restore cannot replay an
+ * old profile into a new keystore either.
  *
  * If the Keystore key is invalidated (device lock reset, backup restore) the stored profile is
  * discarded and the app re-registers a fresh peer — the old one is revoked server-side.
@@ -73,42 +132,32 @@ data class WireGuardProfile(
 class SecureConfigStore(context: Context) {
 
     private val appContext = context.applicationContext
-    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
-    private val file = File(appContext.noBackupFilesDir, "ajboi_profile.enc")
-
-    private val masterKey: MasterKey by lazy {
-        MasterKey.Builder(appContext, MasterKey.DEFAULT_MASTER_KEY_ALIAS)
-            .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-            .build()
-    }
+    private val file = File(appContext.noBackupFilesDir, PROFILE_FILE)
 
     fun save(profile: WireGuardProfile) {
-        val plain = json.encodeToString(WireGuardProfile.serializer(), profile).toByteArray()
+        val plain = profile.encode().toByteArray(Charsets.UTF_8)
         val sealed = DeviceKeyBox.seal(plain)
-        val encrypted = EncryptedFile.Builder(
-            appContext,
-            file,
-            masterKey,
-            EncryptedFile.FileEncryptionScheme.AES256_GCM_HKDF_4KB,
-        ).build()
-        file.delete()
-        encrypted.openFileOutput().use { it.write(sealed) }
-        plain.fill(0)
-        sealed.fill(0)
+        // Write beside the target and rename, so a crash mid-write cannot leave a half profile.
+        val staging = File(appContext.noBackupFilesDir, "$PROFILE_FILE.tmp")
+        try {
+            clear()
+            staging.writeBytes(sealed)
+            check(staging.renameTo(file)) { "could not commit profile" }
+        } finally {
+            if (staging.exists()) staging.delete()
+            plain.fill(0)
+            sealed.fill(0)
+        }
     }
 
     fun load(): WireGuardProfile? {
         if (!file.exists()) return null
         return try {
-            val encrypted = EncryptedFile.Builder(
-                appContext,
-                file,
-                masterKey,
-                EncryptedFile.FileEncryptionScheme.AES256_GCM_HKDF_4KB,
-            ).build()
-            val sealed = encrypted.openFileInput().use { it.readBytes() }
+            val sealed = file.readBytes()
             val plain = DeviceKeyBox.open(sealed)
-            json.decodeFromString(WireGuardProfile.serializer(), String(plain)).also {
+            try {
+                WireGuardProfile.decode(String(plain, Charsets.UTF_8))
+            } finally {
                 plain.fill(0)
                 sealed.fill(0)
             }
@@ -126,5 +175,6 @@ class SecureConfigStore(context: Context) {
 
     private companion object {
         const val TAG = "AjboiSecureStore"
+        const val PROFILE_FILE = "ajboi_profile.enc"
     }
 }

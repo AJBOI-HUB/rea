@@ -5,7 +5,6 @@ import com.ajboi.vpn.net.AjboiApi
 import com.ajboi.vpn.net.ServerDto
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -117,9 +116,15 @@ class ServerDirectory(
         val probed = current.map { server ->
             async {
                 val ms = tcpProbe(server.dto.hostname, server.dto.port)
-                server.copy(health = ServerHealth(latencyMs = ms, reachable = ms != null, probedAt = System.currentTimeMillis()))
+                server.copy(
+                    health = ServerHealth(
+                        latencyMs = ms,
+                        reachable = ms != null,
+                        probedAt = System.currentTimeMillis(),
+                    ),
+                )
             }
-        }.awaitAll()
+        }.map { deferred -> deferred.await() }
         _servers.value = probed
         probed
     }
@@ -133,7 +138,7 @@ class ServerDirectory(
     fun bestServer(list: List<ServerUi> = _servers.value): ServerUi? = ServerSelection.best(list)
 
     suspend fun resolveSelected(): ServerUi? {
-        val id = settings.selectedServerId.first()
+        val id = settings.selectedServerId().first()
         val list = _servers.value
         if (id == SettingsStore.AUTO) return bestServer(list) ?: list.firstOrNull { it.isSelectable }
         return list.firstOrNull { it.dto.id == id && it.isSelectable }

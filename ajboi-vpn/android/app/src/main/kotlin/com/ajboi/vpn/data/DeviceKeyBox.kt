@@ -11,6 +11,11 @@ import javax.crypto.spec.GCMParameterSpec
 /**
  * AES-256-GCM sealing backed by a non-exportable Android Keystore key.
  *
+ * The key is generated once and then reused for every seal/open. That matters: a newly generated
+ * AES-GCM key is not guaranteed to have a random IV, and the framework only auto-generates an IV
+ * for a *reused* key under `setRandomizedEncryptionRequired`. Rotating the key on each seal would
+ * therefore risk IV reuse, so the alias is created lazily and kept.
+ *
  * Layout of a sealed blob: [1-byte IV length][IV][ciphertext+tag].
  * The key never leaves the TEE/StrongBox; deleting it (factory reset, lock-screen reset)
  * makes every blob unreadable, which is exactly what we want for peer credentials.
@@ -44,21 +49,23 @@ object DeviceKeyBox {
         return cipher.doFinal(body)
     }
 
+    @Synchronized
     private fun key(): SecretKey {
         val ks = KeyStore.getInstance(KEYSTORE).apply { load(null) }
         (ks.getEntry(ALIAS, null) as? KeyStore.SecretKeyEntry)?.let { return it.secretKey }
         val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE)
-        generator.init(
-            KeyGenParameterSpec.Builder(
-                ALIAS,
-                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
-            )
-                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                .setKeySize(256)
-                .setRandomizedEncryptionRequired(true)
-                .build(),
+        // KeyGenerator.init takes an AlgorithmParameterSpec on Android. KeyGenParameterSpec is
+        // one, but it is declared inside the framework as a nested interface implemented by an
+        // opaque builder result, so the upcast has to be explicit at the call site.
+        val builder = KeyGenParameterSpec.Builder(
+            ALIAS,
+            KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
         )
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+            .setKeySize(256)
+        val spec: java.security.spec.AlgorithmParameterSpec = builder.build()
+        generator.init(spec)
         return generator.generateKey()
     }
 }

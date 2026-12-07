@@ -2,9 +2,6 @@ package com.ajboi.vpn.net
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.SerialName
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 import java.io.BufferedInputStream
 import java.io.InputStream
 import java.io.OutputStream
@@ -15,7 +12,6 @@ import java.util.concurrent.TimeUnit
 
 /* ----------------------------- API wire models ----------------------------- */
 
-@Serializable
 data class ServerDto(
     val id: String,
     val name: String,
@@ -31,18 +27,16 @@ data class ServerDto(
     val capacity: Int = 0,
     val peersActive: Int = 0,
     val ipv6Enabled: Boolean = false,
-    @SerialName("dns") val dnsServers: List<String> = emptyList(),
+    val dnsServers: List<String> = emptyList(),
     val mtu: Int = 1380,
     val lastHealthAt: String? = null,
 )
 
-@Serializable
 data class DirectoryResponse(
     val generatedAt: String = "",
     val servers: List<ServerDto> = emptyList(),
 )
 
-@Serializable
 data class RegisterDeviceRequest(
     /**
      * Random 256-bit secret generated on the device. This is the only credential: there is no
@@ -54,21 +48,18 @@ data class RegisterDeviceRequest(
     val platform: String = "android",
 )
 
-@Serializable
 data class RegisterDeviceResponse(
     val deviceId: String,
     /** Echo of the token we sent; we keep our own copy and never trust a server-supplied one. */
     val deviceToken: String = "",
 )
 
-@Serializable
 data class PeerRequest(
     val serverId: String,
     /** WireGuard public key only. The private half never leaves the device. */
     val publicKey: String,
 )
 
-@Serializable
 data class PeerConfigResponse(
     val serverId: String,
     val interfaceAddress: String,
@@ -86,7 +77,6 @@ data class PeerConfigResponse(
     val configId: String = "",
 )
 
-@Serializable
 data class ApiErrorBody(val error: String = "", val message: String = "", val retryAfter: Int = 0)
 
 class ApiException(
@@ -106,10 +96,6 @@ class AjboiApi(
     private val baseUrl: String,
     private val timeoutMs: Int = 12_000,
 ) {
-    private val json = Json {
-        ignoreUnknownKeys = true
-        encodeDefaults = true
-    }
 
     init {
         require(baseUrl.startsWith("https://")) {
@@ -118,33 +104,44 @@ class AjboiApi(
     }
 
     suspend fun directory(): DirectoryResponse =
-        request("GET", "/v1/servers", null, DirectoryResponse.serializer(), null)
+        request("GET", "/v1/servers", null, parse = ::parseDirectory)
 
     suspend fun registerDevice(body: RegisterDeviceRequest): RegisterDeviceResponse =
-        request("POST", "/v1/devices", body, RegisterDeviceResponse.serializer(), RegisterDeviceRequest.serializer(), null)
+        request(
+            "POST",
+            "/v1/devices",
+            body.toJson(),
+            parse = ::parseRegisterDevice,
+        )
 
     suspend fun requestPeer(body: PeerRequest, deviceToken: String?): PeerConfigResponse =
-        request("POST", "/v1/peers", body, PeerConfigResponse.serializer(), PeerRequest.serializer(), deviceToken)
+        request(
+            "POST",
+            "/v1/peers",
+            body.toJson(),
+            parse = ::parsePeerConfig,
+            bearer = deviceToken,
+        )
 
-    suspend fun releasePeer(configId: String, deviceToken: String?) =
-        request("DELETE", "/v1/peers/$configId", null, UnitSerializer, null, deviceToken)
+    suspend fun releasePeer(configId: String, deviceToken: String?): Unit =
+        request(
+            "DELETE",
+            "/v1/peers/$configId",
+            null,
+            parse = { Unit },
+            bearer = deviceToken,
+        )
 
     /** Rejects a control plane that echoes back a different device token. */
     fun validateRegistration(response: RegisterDeviceResponse, sentToken: String): Boolean =
         response.deviceToken.isEmpty() || response.deviceToken == sentToken
 
-    private object UnitSerializer : kotlinx.serialization.KSerializer<Unit> {
-        override val descriptor = kotlinx.serialization.descriptors.buildClassSerialDescriptor("Unit")
-        override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder) = Unit
-        override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: Unit) = Unit
-    }
-
     private suspend fun <T> request(
         method: String,
         path: String,
-        body: Any?,
-        responseSerializer: kotlinx.serialization.KSerializer<T>,
-        requestSerializer: kotlinx.serialization.KSerializer<*>? = null,
+        bodyJson: String?,
+        encode: ((Any) -> String)? = null,
+        parse: (JsonValue) -> T,
         bearer: String? = null,
     ): T = withContext(Dispatchers.IO) {
         val url = URL(baseUrl.trimEnd('/') + path)
@@ -157,36 +154,29 @@ class AjboiApi(
             setRequestProperty("Accept", "application/json")
             setRequestProperty("User-Agent", "AJBOI-VPN-Android")
             bearer?.let { setRequestProperty("Authorization", "Bearer $it") }
-            if (body != null && requestSerializer != null) {
+            if (bodyJson != null) {
                 doOutput = true
                 setRequestProperty("Content-Type", "application/json; charset=utf-8")
             }
         }
         try {
-            if (body != null && requestSerializer != null) {
-                @Suppress("UNCHECKED_CAST")
-                val payload = json.encodeToString(
-                    requestSerializer as kotlinx.serialization.KSerializer<Any>,
-                    body,
-                ).toByteArray()
-                conn.outputStream.use { it.write(payload) }
+            if (bodyJson != null) {
+                conn.outputStream.use { it.write(bodyJson.toByteArray(Charsets.UTF_8)) }
             }
             val code = conn.responseCode
-            val stream: InputStream = if (code in 200..299) conn.inputStream else (conn.errorStream ?: conn.inputStream)
+            val stream: InputStream =
+                if (code in 200..299) conn.inputStream else (conn.errorStream ?: conn.inputStream)
             val text = stream.use { readToString(it) }
             if (code !in 200..299) {
-                val err = runCatching { json.decodeFromString(ApiErrorBody.serializer(), text) }.getOrNull()
+                val parsed = runCatching { Json.parse(text) }.getOrNull()
                 throw ApiException(
                     code,
-                    err?.error ?: "http_$code",
-                    err?.message?.takeIf { it.isNotBlank() } ?: "Request failed with HTTP $code",
+                    parsed?.string("error") ?: "http_$code",
+                    parsed?.string("message")?.takeIf { it.isNotBlank() }
+                        ?: "Request failed with HTTP $code",
                 )
             }
-            if (responseSerializer === UnitSerializer) {
-                @Suppress("UNCHECKED_CAST")
-                return@withContext Unit as T
-            }
-            json.decodeFromString(responseSerializer, text)
+            parse(Json.parse(text))
         } catch (e: ApiException) {
             throw e
         } catch (e: Exception) {

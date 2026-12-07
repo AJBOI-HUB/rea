@@ -90,8 +90,18 @@ fun LocationsScreen(
                     color = TextSecondary,
                 )
             }
-            return
-        }
+        } else if (servers.isEmpty()) {
+            SectionCard {
+                Text("No servers published yet", style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "The directory responded, but no exit server is active. An operator has to add and " +
+                        "approve one in the admin dashboard before this list fills in.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TextSecondary,
+                )
+            }
+        } else {
 
         LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item {
@@ -102,23 +112,15 @@ fun LocationsScreen(
                 )
             }
             item { SectionTitle("Manual selection", Modifier.padding(top = 8.dp)) }
-            if (servers.isEmpty()) {
-                item {
-                    SectionCard {
-                        Text("Awaiting server provisioning", style = MaterialTheme.typography.titleMedium)
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            "The backend returned zero servers. AJBOI does not ship fictional locations: provision a real WireGuard exit node first.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = TextSecondary,
-                        )
-                    }
-                }
-            }
             items(servers, key = { it.dto.id }) { server ->
-                ServerRow(server = server, selected = selectedId == server.dto.id, onClick = { onSelect(server) })
+                ServerRow(
+                    server = server,
+                    selected = selectedId == server.dto.id,
+                    onClick = { onSelect(server) },
+                )
             }
             item { Spacer(Modifier.height(24.dp)) }
+            }
         }
     }
 }

@@ -4,7 +4,6 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
-    id("org.jetbrains.kotlin.plugin.serialization")
 }
 
 /*
@@ -119,15 +118,20 @@ dependencies {
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3:1.3.1")
-    implementation("androidx.compose.material:material-icons-extended")
-    implementation("androidx.security:security-crypto:1.1.0-alpha06")
-    implementation("androidx.datastore:datastore-preferences:1.1.1")
+    // Only Icons.Filled.Refresh is used; the extended icon set (thousands of vectors) is not.
+    implementation("androidx.compose.material:material-icons-core")
 
+    // Deliberately small surface for a component that holds a tunnel open:
+    //  - no kotlinx.serialization: the control-plane schema is four flat DTOs, parsed by
+    //    net/Json.kt, so a codegen plugin and its reflective runtime are not needed.
+    //  - no androidx.security:security-crypto: profiles and the device identity are sealed with
+    //    AES-256-GCM under a non-exportable Keystore key (data/DeviceKeyBox.kt). Two keystore
+    //    layers protect the same bytes and only add failure modes.
+    //  - no androidx.datastore: ten scalars of preferences live in SharedPreferences behind
+    //    data/SettingsStore.kt.
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
-    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
 
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
 
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test:runner:1.6.2")

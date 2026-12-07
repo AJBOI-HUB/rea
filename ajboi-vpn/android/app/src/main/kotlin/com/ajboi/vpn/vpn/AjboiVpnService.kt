@@ -51,7 +51,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 class AjboiVpnService : VpnService() {
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private lateinit var backend: Backend
     private var tunnel: AjboiTunnel? = null
     private var connectJob: Job? = null
@@ -70,7 +70,7 @@ class AjboiVpnService : VpnService() {
     @Volatile private var activeServerId: String? = null
     @Volatile private var activeConfigId: String? = null
 
-    private val app: AjboiVpnApp get() = application as AjboiVpnApp
+    private val app: AjboiVpnApp get() = applicationContext as AjboiVpnApp
 
     override fun onCreate() {
         super.onCreate()
@@ -96,7 +96,7 @@ class AjboiVpnService : VpnService() {
                 val switched = last != null && (last.wifi != current.wifi || last.cellular != current.cellular)
                 val healthy = userWantsVpn.get() && _state.value is VpnState.Connected
                 if (switched && healthy && current.available && !reconnectInFlight.get()) {
-                    val enabled = app.container.settings.networkSwitching.first()
+                    val enabled = app.container.settings.networkSwitching().first()
                     if (enabled) {
                         Log.i(TAG, "Underlying network changed; re-establishing tunnel")
                         reconnectInFlight.set(true)
@@ -186,7 +186,7 @@ class AjboiVpnService : VpnService() {
     private class TerminalConnectException(message: String) : Exception(message)
 
     private suspend fun connectWithRetry() {
-        val autoReconnect = app.container.settings.autoReconnect.first()
+        val autoReconnect = app.container.settings.autoReconnect().first()
         while (userWantsVpn.get()) {
             val result = runCatching { attemptConnect() }
             if (result.isSuccess && _state.value is VpnState.Connected) return
@@ -278,7 +278,7 @@ class AjboiVpnService : VpnService() {
             if (!userWantsVpn.get()) return false
             if (backend.getState(t) != Tunnel.State.UP) return false
             val stats = runCatching { backend.getStatistics(t) }.getOrNull()
-            val handshake = stats?.peers()?.firstOrNull()?.let { stats.peer(it)?.latestHandshakeEpochMillis() } ?: 0L
+            val handshake = stats?.peers()?.firstNotNullOfOrNull { stats.peer(it)?.latestHandshakeEpochMillis } ?: 0L
             val fresh = handshake > 0 && System.currentTimeMillis() - handshake < HANDSHAKE_FRESH_MS
             if (fresh && stats != null && (stats.totalRx() > 0 || stats.totalTx() > 0)) return true
             delay(POLL_MS)
@@ -296,7 +296,7 @@ class AjboiVpnService : VpnService() {
                 _metrics.value = VpnMetrics(
                     rxBytes = stats.totalRx(),
                     txBytes = stats.totalTx(),
-                    latestHandshakeEpochMillis = stats.peers().firstOrNull()?.let { stats.peer(it)?.latestHandshakeEpochMillis() } ?: 0L,
+                    latestHandshakeEpochMillis = stats.peers().firstNotNullOfOrNull { stats.peer(it)?.latestHandshakeEpochMillis } ?: 0L,
                 )
                 val handshake = _metrics.value.latestHandshakeEpochMillis
                 if (handshake > 0) lastHandshake = handshake
@@ -306,7 +306,7 @@ class AjboiVpnService : VpnService() {
                     _state.value = VpnState.Reconnecting(serverName, ++reconnectAttempt, getString(R.string.error_tunnel_dropped))
                     teardown(callBackend = true)
                     runCatching { releaseCurrentPeer() }
-                    if (!app.container.settings.autoReconnect.first()) {
+                    if (!app.container.settings.autoReconnect().first()) {
                         _state.value = VpnState.Failed(getString(R.string.error_tunnel_dropped), retryable = true)
                         userWantsVpn.set(false)
                         stopForegroundIfPossible()
@@ -508,7 +508,8 @@ class AjboiVpnService : VpnService() {
     }
 
     /** Tunnel identity handed to the WireGuard backend. */
-    class AjboiTunnel(override val name: String) : Tunnel {
+    class AjboiTunnel(private val id: String) : Tunnel {
+        override fun getName(): String = id
         override fun onStateChange(newState: Tunnel.State) = Unit
     }
 

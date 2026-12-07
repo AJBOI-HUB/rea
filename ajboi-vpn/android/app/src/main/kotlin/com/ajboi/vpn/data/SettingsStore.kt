@@ -1,69 +1,128 @@
 package com.ajboi.vpn.data
 
 import android.content.Context
-import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.booleanPreferencesKey
-import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.datastore.preferences.preferencesDataStore
+import android.content.SharedPreferences
+import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
-
-private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "ajboi_settings")
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 /**
- * Non-sensitive user preferences. Nothing here identifies a person or records activity.
- * There is intentionally no browsing history, no per-connection log and no device fingerprint.
+ * Non-sensitive user preferences.
+ *
+ * Deliberately backed by the platform [SharedPreferences] rather than DataStore or a Room
+ * database: the entire state is ten scalars, the VPN service and the UI both read it from one
+ * process, and Android already persists and atomically commits it. Fewer moving parts inside a
+ * component that holds a tunnel open is a security benefit, not a shortcut.
+ *
+ * Nothing stored here identifies a person or records activity. There is intentionally no
+ * browsing history, no per-connection log, no server history and no device fingerprint —
+ * only the handful of booleans the Settings screen shows, the last chosen server id, and the id
+ * of the install's own registration so the app can skip a redundant re-registration.
+ *
+ * Reads are exposed as [Flow]s backed by a registered preference listener, so a switch flipped in
+ * Settings takes effect in the running tunnel without the service polling.
  */
-class SettingsStore(private val context: Context) {
+class SettingsStore(context: Context) {
+
+    private val prefs: SharedPreferences =
+        context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
     private object Keys {
-        val THEME = stringPreferencesKey("theme")                 // dark | light | system
-        val AUTO_CONNECT = booleanPreferencesKey("auto_connect")
-        val AUTO_RECONNECT = booleanPreferencesKey("auto_reconnect")
-        val NOTIFICATIONS = booleanPreferencesKey("notifications")
-        val NETWORK_SWITCHING = booleanPreferencesKey("network_switching")
-        val KILL_SWITCH = booleanPreferencesKey("kill_switch")
-        val SERVER_ID = stringPreferencesKey("server_id")          // "auto" or a server id
-        val LAST_SERVER_NAME = stringPreferencesKey("last_server_name")
-        val REGISTERED_DEVICE = stringPreferencesKey("registered_device")
+        const val THEME = "theme"                       // dark | light | system
+        const val AUTO_CONNECT = "auto_connect"
+        const val AUTO_RECONNECT = "auto_reconnect"
+        const val NOTIFICATIONS = "notifications"
+        const val NETWORK_SWITCHING = "network_switching"
+        const val KILL_SWITCH = "kill_switch"
+        const val SERVER_ID = "server_id"               // "auto" or a server id
+        const val LAST_SERVER_NAME = "last_server_name"
+        const val REGISTERED_DEVICE = "registered_device"
     }
 
-    val theme: Flow<String> = context.dataStore.data.map { it[Keys.THEME] ?: "dark" }
-    val autoConnect: Flow<Boolean> = context.dataStore.data.map { it[Keys.AUTO_CONNECT] ?: false }
-    val autoReconnect: Flow<Boolean> = context.dataStore.data.map { it[Keys.AUTO_RECONNECT] ?: true }
-    val notifications: Flow<Boolean> = context.dataStore.data.map { it[Keys.NOTIFICATIONS] ?: true }
-    val networkSwitching: Flow<Boolean> = context.dataStore.data.map { it[Keys.NETWORK_SWITCHING] ?: true }
-    val killSwitch: Flow<Boolean> = context.dataStore.data.map { it[Keys.KILL_SWITCH] ?: false }
-    val selectedServerId: Flow<String> = context.dataStore.data.map { it[Keys.SERVER_ID] ?: AUTO }
-    val lastServerName: Flow<String> = context.dataStore.data.map { it[Keys.LAST_SERVER_NAME] ?: "" }
+    fun theme(): Flow<String> = pref(Keys.THEME, "dark")
 
-    suspend fun setTheme(value: String) = edit { it[Keys.THEME] = value }
-    suspend fun setAutoConnect(value: Boolean) = edit { it[Keys.AUTO_CONNECT] = value }
-    suspend fun setAutoReconnect(value: Boolean) = edit { it[Keys.AUTO_RECONNECT] = value }
-    suspend fun setNotifications(value: Boolean) = edit { it[Keys.NOTIFICATIONS] = value }
-    suspend fun setNetworkSwitching(value: Boolean) = edit { it[Keys.NETWORK_SWITCHING] = value }
-    suspend fun setKillSwitch(value: Boolean) = edit { it[Keys.KILL_SWITCH] = value }
-    suspend fun setSelectedServer(id: String, displayName: String = "") = edit {
-        it[Keys.SERVER_ID] = id
-        if (displayName.isNotEmpty()) it[Keys.LAST_SERVER_NAME] = displayName
+    fun autoConnect(): Flow<Boolean> = pref(Keys.AUTO_CONNECT, false)
+
+    fun autoReconnect(): Flow<Boolean> = pref(Keys.AUTO_RECONNECT, true)
+
+    fun notifications(): Flow<Boolean> = pref(Keys.NOTIFICATIONS, true)
+
+    fun networkSwitching(): Flow<Boolean> = pref(Keys.NETWORK_SWITCHING, true)
+
+    fun killSwitch(): Flow<Boolean> = pref(Keys.KILL_SWITCH, false)
+
+    fun selectedServerId(): Flow<String> = pref(Keys.SERVER_ID, AUTO)
+
+    fun lastServerName(): Flow<String> = pref(Keys.LAST_SERVER_NAME, "")
+
+    fun themeNow(): String = prefs.getString(Keys.THEME, "dark") ?: "dark"
+
+    fun selectedServerIdNow(): String = prefs.getString(Keys.SERVER_ID, AUTO) ?: AUTO
+
+    fun networkSwitchingNow(): Boolean = prefs.getBoolean(Keys.NETWORK_SWITCHING, true)
+
+    fun autoReconnectNow(): Boolean = prefs.getBoolean(Keys.AUTO_RECONNECT, true)
+
+    fun autoConnectNow(): Boolean = prefs.getBoolean(Keys.AUTO_CONNECT, false)
+
+    fun killSwitchNow(): Boolean = prefs.getBoolean(Keys.KILL_SWITCH, false)
+
+    fun notificationsNow(): Boolean = prefs.getBoolean(Keys.NOTIFICATIONS, true)
+
+    fun setTheme(value: String) = put { edit -> edit.putString(Keys.THEME, value) }
+
+    fun setAutoConnect(value: Boolean) = put { edit -> edit.putBoolean(Keys.AUTO_CONNECT, value) }
+
+    fun setAutoReconnect(value: Boolean) = put { edit -> edit.putBoolean(Keys.AUTO_RECONNECT, value) }
+
+    fun setNotifications(value: Boolean) = put { edit -> edit.putBoolean(Keys.NOTIFICATIONS, value) }
+
+    fun setNetworkSwitching(value: Boolean) =
+        put { edit -> edit.putBoolean(Keys.NETWORK_SWITCHING, value) }
+
+    fun setKillSwitch(value: Boolean) = put { edit -> edit.putBoolean(Keys.KILL_SWITCH, value) }
+
+    fun setSelectedServer(id: String, displayName: String = "") = put { edit ->
+        edit.putString(Keys.SERVER_ID, id)
+        if (displayName.isNotEmpty()) edit.putString(Keys.LAST_SERVER_NAME, displayName)
     }
 
     /** True when the control plane has already accepted this install's device token. */
-    suspend fun isDeviceRegistered(deviceId: String): Boolean =
-        context.dataStore.data.first()[Keys.REGISTERED_DEVICE] == deviceId
+    fun isDeviceRegistered(deviceId: String): Boolean = prefs.getString(Keys.REGISTERED_DEVICE, null) == deviceId
 
-    suspend fun markDeviceRegistered(deviceId: String) = edit { it[Keys.REGISTERED_DEVICE] = deviceId }
+    fun markDeviceRegistered(deviceId: String) = put { edit ->
+        edit.putString(Keys.REGISTERED_DEVICE, deviceId)
+    }
 
-    suspend fun clearDeviceRegistration() = edit { it.remove(Keys.REGISTERED_DEVICE) }
+    fun clearDeviceRegistration() = put { edit -> edit.remove(Keys.REGISTERED_DEVICE) }
 
-    private suspend fun edit(block: (androidx.datastore.preferences.core.MutablePreferences) -> Unit) {
-        context.dataStore.edit { block(it) }
+    /** Emits the current value, then a fresh value whenever this key is written. */
+    private fun <T> pref(key: String, fallback: T): Flow<T> = callbackFlow {
+        trySend(read(key, fallback))
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, changed ->
+            if (changed == key) trySend(read(key, fallback))
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }.distinctUntilChanged()
+
+    @Suppress("UNCHECKED_CAST")
+    private fun <T> read(key: String, fallback: T): T = when (fallback) {
+        is String -> (prefs.getString(key, fallback) ?: fallback) as T
+        is Boolean -> prefs.getBoolean(key, fallback) as T
+        is Int -> prefs.getInt(key, fallback) as T
+        else -> fallback
+    }
+
+    private fun put(block: (SharedPreferences.Editor) -> Unit) {
+        val edit = prefs.edit()
+        block(edit)
+        edit.apply()
     }
 
     companion object {
         const val AUTO = "auto"
+        private const val FILE = "ajboi_settings"
     }
 }

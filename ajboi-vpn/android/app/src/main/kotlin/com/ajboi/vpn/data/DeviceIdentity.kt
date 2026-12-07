@@ -2,8 +2,6 @@ package com.ajboi.vpn.data
 
 import android.content.Context
 import android.util.Log
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 import java.io.File
 import java.security.SecureRandom
 
@@ -15,13 +13,12 @@ import java.security.SecureRandom
  * user account — AJBOI VPN has no accounts, and installing the app twice yields two
  * unrelated devices. Both values are sealed with [DeviceKeyBox] and unreadable off-device.
  */
-@Serializable
 data class DeviceIdentity(val deviceId: String, val token: String)
 
 class DeviceIdentityStore(context: Context) {
 
-    private val file = File(context.applicationContext.noBackupFilesDir, "ajboi_device.enc")
-    private val json = Json { ignoreUnknownKeys = true }
+    private val appContext = context.applicationContext
+    private val file = File(appContext.noBackupFilesDir, "ajboi_device.enc")
 
     fun current(): DeviceIdentity? = read()
 
@@ -46,8 +43,14 @@ class DeviceIdentityStore(context: Context) {
     private fun read(): DeviceIdentity? {
         if (!file.exists()) return null
         return try {
-            val plain = DeviceKeyBox.open(file.readBytes())
-            json.decodeFromString(DeviceIdentity.serializer(), String(plain)).also { plain.fill(0) }
+            val sealed = file.readBytes()
+            val plain = DeviceKeyBox.open(sealed)
+            try {
+                decode(String(plain, Charsets.UTF_8))
+            } finally {
+                plain.fill(0)
+                sealed.fill(0)
+            }
         } catch (t: Throwable) {
             Log.w(TAG, "device identity unreadable (${t.javaClass.simpleName}); regenerating")
             clear()
@@ -56,11 +59,27 @@ class DeviceIdentityStore(context: Context) {
     }
 
     private fun write(identity: DeviceIdentity) {
-        val plain = json.encodeToString(DeviceIdentity.serializer(), identity).toByteArray()
+        val plain = identity.encode().toByteArray(Charsets.UTF_8)
         val sealed = DeviceKeyBox.seal(plain)
         file.writeBytes(sealed)
         plain.fill(0)
         sealed.fill(0)
+    }
+
+    private fun DeviceIdentity.encode(): String = "v=1\ndeviceId=$deviceId\ntoken=$token\n"
+
+    private fun decode(text: String): DeviceIdentity {
+        val fields = text.lineSequence()
+            .filter { it.isNotBlank() }
+            .mapNotNull { line ->
+                val at = line.indexOf('=')
+                if (at <= 0) null else line.substring(0, at) to line.substring(at + 1)
+            }
+            .toMap()
+        require(fields["v"] == "1") { "unsupported identity format" }
+        val id = fields["deviceId"]?.takeIf { it.length == 32 } ?: error("missing deviceId")
+        val token = fields["token"]?.takeIf { it.length == 64 } ?: error("missing token")
+        return DeviceIdentity(id, token)
     }
 
     private fun hex(bytes: ByteArray): String =

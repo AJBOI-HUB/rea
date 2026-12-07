@@ -36,6 +36,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -104,7 +105,7 @@ class MainActivity : ComponentActivity() {
     private fun maybeAutoConnect() {
         lifecycleScope.launch {
             val app = application as AjboiVpnApp
-            val enabled = app.container.settings.autoConnect.first()
+            val enabled = app.container.settings.autoConnect().first()
             val idle = AjboiVpnService.state.value is VpnState.Disconnected
             if (enabled && idle && VpnService.prepare(this@MainActivity) == null) {
                 vm.requestConnect()
@@ -192,7 +193,7 @@ private fun AjboiRoot(
                     onRun = {
                         diagRunning = true
                         scope.launch {
-                            checks = DiagnosticsRunner(application as AjboiVpnApp).run()
+                            checks = DiagnosticsRunner(LocalContext.current).run()
                             diagRunning = false
                         }
                     },
@@ -241,7 +242,7 @@ private fun AjboiRoot(
                         showDiagnostics = true
                         diagRunning = true
                         scope.launch {
-                            checks = DiagnosticsRunner(application as AjboiVpnApp).run()
+                            checks = DiagnosticsRunner(LocalContext.current).run()
                             diagRunning = false
                         }
                     },

@@ -92,7 +92,7 @@ object Docs {
         • AndroidX / Jetpack Compose / Material 3
           Copyright © The Android Open Source Project. Apache License 2.0.
 
-        • Kotlin, kotlinx.coroutines, kotlinx.serialization
+        • Kotlin and kotlinx.coroutines
           Copyright © JetBrains s.r.o. Apache License 2.0.
 
         • BoringTun (WireGuard userspace implementation used by the server side)

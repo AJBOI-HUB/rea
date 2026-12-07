@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -40,16 +41,16 @@ class VpnViewModel(app: Application) : AndroidViewModel(app) {
     val lastRefresh: StateFlow<Long> = container.directory.lastRefresh
 
     /** Theme only, collected by the Activity so the theme can switch without recomposing the world. */
-    val theme: StateFlow<String> = container.settings.theme
+    val theme: StateFlow<String> = container.settings.theme()
         .stateIn(viewModelScope, SharingStarted.Eagerly, "dark")
 
     val settings: StateFlow<SettingsUiState> = combine(
         combine(
-            container.settings.theme,
-            container.settings.autoConnect,
-            container.settings.autoReconnect,
-            container.settings.notifications,
-            container.settings.networkSwitching,
+            container.settings.theme(),
+            container.settings.autoConnect(),
+            container.settings.autoReconnect(),
+            container.settings.notifications(),
+            container.settings.networkSwitching(),
         ) { theme, autoConnect, autoReconnect, notifications, switching ->
             SettingsUiState(
                 theme = theme,
@@ -59,9 +60,9 @@ class VpnViewModel(app: Application) : AndroidViewModel(app) {
                 networkSwitching = switching,
             )
         },
-        container.settings.killSwitch,
-        container.settings.selectedServerId,
-        container.settings.lastServerName,
+        container.settings.killSwitch(),
+        container.settings.selectedServerId(),
+        container.settings.lastServerName(),
     ) { base, killSwitch, serverId, lastName ->
         base.copy(killSwitch = killSwitch, selectedServerId = serverId, lastServerName = lastName)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())

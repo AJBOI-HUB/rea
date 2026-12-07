@@ -75,7 +75,7 @@ fun HomeScreen(
             busy -> ElectricGlow
             else -> ElectricBlue
         },
-        animationSpec = tween(500),
+        animationSpec = tween<androidx.compose.ui.graphics.Color>(500),
         label = "accent",
     )
 

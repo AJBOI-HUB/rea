@@ -7,23 +7,62 @@ does not have**. No test below is marked passing unless it was actually run.
 
 ## Environment limits (read this first)
 
-The build sandbox had: Node.js 22.22.3, Python 3.11, gcc, no JDK, no Android SDK/NDK, no
-Android device, no emulator, no Docker, and outbound network restricted to
-`github.com`, `codeload.github.com`, `api.github.com`, `registry.npmjs.org`, `pypi.org`,
+The build sandbox had: Node.js 22.22.3, Python 3.11, gcc, no Android SDK/NDK, no Android
+device, no emulator, no Docker, and outbound network restricted to `github.com`,
+`codeload.github.com`, `api.github.com`, `registry.npmjs.org`, `pypi.org`,
 `files.pythonhosted.org`.
 
-Consequences, stated plainly:
+A JDK 25 runtime and the Kotlin 2.1.10 compiler were obtained from PyPI and npm, so the Kotlin
+sources _can_ be type-checked and their JVM unit tests _can_ be executed here (results below).
+That is not the same as a Gradle build:
 
-- **The Android app has not been compiled here.** Maven/Google Maven are unreachable, so
-  `com.wireguard.android:tunnel` and the AndroidX artifacts cannot be resolved in this
-  sandbox. The project targets the exact toolchain versions WireGuard upstream itself ships
-  (AGP 8.7.x / Gradle 8.11.1 / Kotlin 2.1.10 / compileSdk 35) to make a first build succeed
-  on a normal developer machine or CI runner with SDK access — but that build has **not**
-  been observed green in this environment.
-- **No APK exists in this repository** and no device install, VPN consent, handshake, or
-  battery test has been performed. See "Not yet executed" below.
+- **No APK exists in this repository.** Maven Central and Google Maven are unreachable from the
+  sandbox (`curl` returns 000), so `com.wireguard.android:tunnel`, AndroidX and Compose cannot be
+  resolved. For the type-check those libraries were replaced by hand-written stubs of their
+  public surface (`android.*`, `androidx.*`, `com.wireguard.*`, `kotlinx.coroutines.flow.*`).
+  Stubs prove the app's own code is internally consistent against those signatures; they cannot
+  prove a real AGP/Compose build succeeds, and that build has **not** been observed green here.
+- **No device install, VPN consent, handshake, or battery test has been performed.** See "Not
+  yet executed" below.
 
 ## Executed and passing
+
+### Android app — Kotlin type-check and JVM unit tests
+
+`kotlinc 2.1.10` over every file in `android/app/src/main` (26 files) and `android/app/src/test`,
+against the stub surfaces described above: **0 errors**, and the merged result is an executable
+JAR.
+
+Unit tests (`android/app/src/test`), executed on a real JVM:
+
+```
+WireGuardProfileTest      6 pass   wg-quick text, IPv6+PSK capture, no key in toString, expiry
+BestServerSelectorTest    6 pass   latency vs load, maintenance/offline/capacity, unprobed=neutral
+ControlPlaneJsonTest     14 pass   parser: truncation, trailing bytes, nesting, size, escapes, types
+ProfileCodecTest          5 pass   at-rest profile: full round-trip, optional fields, fail-closed
+ContractFixturesTest      5 pass   payloads captured from the live control plane (below)
+                          --
+                          35 run, 0 failed
+```
+
+`ContractFixturesTest` parses bytes produced by `infra/test/contract-capture.mjs`, which boots
+the real Fastify control plane and the real exit-node agent and performs the app's sequence
+(register device → admin creates and probes a server → directory → issue peer → bad-token error).
+The fixtures live in `android/app/src/test/kotlin/com/ajboi/vpn/contract/`. Practical effect: if
+the server renames or drops a field the client relies on, this test fails instead of the app
+silently showing an empty location list.
+
+Compiler-surfaced defects fixed while doing this (all in app code, all previously plausible-looking):
+
+| Defect                                                                                            | Consequence if shipped                                                                                                |
+| ------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `Statistics.PeerStats` accessors called as `latestHandshakeEpochMillis()` on a Kotlin-side `Long` | Compile error on the handshake check — i.e. the app would never have been built                                       |
+| `KeyGenParameterSpec.Builder.build()` passed straight to `KeyGenerator.init`                      | Compile error; also removed `setRandomizedEncryptionRequired` on a fresh key, which would have reused a non-random IV |
+| `SecureConfigStore` wrote through `EncryptedFile.openFileOutput()`                                | The Jetpack API has no such method; also double-encrypted a blob already sealed by `DeviceKeyBox`                     |
+| `DiagnosticsRunner(application as AjboiVpnApp)` inside a `@Composable`                            | `application` is not in scope there; diagnostics would not compile                                                    |
+| `return` inside a `Column` content lambda in `LocationsScreen`                                    | Illegal non-local return; screen would not compile                                                                    |
+| Settings flows consumed as properties after moving off DataStore                                  | Every settings screen would fail to compile                                                                           |
+| `kotlinx.serialization` + `androidx.security-crypto` + `androidx.datastore` dependencies          | Removed: replaced by `net/Json.kt`, `DeviceKeyBox`, `SharedPreferences`; smaller APK, one keystore layer              |
 
 ### Control plane — `npm test` (node:test): 41/41 pass
 
@@ -115,7 +154,7 @@ These are the acceptance criteria from the brief. They are **not** claimed as pa
 
 | #   | Test                                      | Status                                                                       | How to run                                       |
 | --- | ----------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------ |
-| 1   | `./gradlew assembleDebug` produces an APK | **not run** (no SDK/Maven)                                                   | `docs/BUILD.md`                                  |
+| 1   | `./gradlew assembleDebug` produces an APK | **not run** (no SDK/Maven; Kotlin sources do type-check — see above)         | `docs/BUILD.md`                                  |
 | 2   | APK installs on a real device             | **not run**                                                                  | `adb install app-debug.apk`                      |
 | 3   | Android VPN consent dialog                | **not run**                                                                  | tap Connect; system sheet appears                |
 | 4   | WireGuard handshake succeeds              | **not run** (needs 1–2 + a live exit node)                                   | Home shows "Connected" only after handshake      |
@@ -148,6 +187,8 @@ and a provisioned exit node; the workflow cannot assert them and does not preten
 
 - Server-side and protocol logic: implemented and tested against real HTTP, real crypto and a
   real WireGuard agent protocol.
-- Android tunnel engine: implemented against the documented upstream API, **not compiled**.
+- Android tunnel engine: implemented against the documented upstream API, type-checked with
+  the Kotlin compiler against stubbed platform signatures, unit-tested on a real JVM, **not
+  built into an APK** and never run on a device.
 - No production exit server exists. The app is awaiting provisioning; the directory is empty
   until an operator registers one, and the UI says exactly that.

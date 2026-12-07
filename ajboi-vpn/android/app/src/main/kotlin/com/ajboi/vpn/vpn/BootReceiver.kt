@@ -25,9 +25,10 @@ class BootReceiver : BroadcastReceiver() {
         if (action != Intent.ACTION_BOOT_COMPLETED && action != Intent.ACTION_MY_PACKAGE_REPLACED) return
         val app = context.applicationContext as? AjboiVpnApp ?: return
         val pending = goAsync()
-        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+        val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        scope.launch {
             try {
-                val autoConnect = app.container.settings.autoConnect.first()
+                val autoConnect = app.container.settings.autoConnect().first()
                 val consentGiven = VpnService.prepare(context) == null
                 if (autoConnect && consentGiven) {
                     AjboiVpnService.start(context)

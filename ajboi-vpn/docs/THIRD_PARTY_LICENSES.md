@@ -8,11 +8,9 @@ dependency; this list is the attribution required by those licences.
 | Component                                                                   | Version                | Licence                                       |
 | --------------------------------------------------------------------------- | ---------------------- | --------------------------------------------- |
 | `com.wireguard.android:tunnel` (WireGuard for Android, `wg-go`, `wg-tools`) | 1.0.20231018           | Apache-2.0, © WireGuard LLC                   |
-| Kotlin standard library, kotlinx.coroutines, kotlinx.serialization          | 2.1.10 / 1.9.0 / 1.7.3 | Apache-2.0, © JetBrains s.r.o.                |
+| Kotlin standard library, kotlinx.coroutines                                 | 2.1.10 / 1.9.0         | Apache-2.0, © JetBrains s.r.o.                |
 | AndroidX core-ktx, activity-compose, lifecycle-*                            | 1.15.0 / 1.9.3 / 2.8.7 | Apache-2.0, © The Android Open Source Project |
 | Jetpack Compose (ui, material3, material-icons-extended)                    | BOM 2024.12.01         | Apache-2.0, © The Android Open Source Project |
-| `androidx.security:security-crypto`                                         | 1.1.0-alpha06          | Apache-2.0, © The Android Open Source Project |
-| `androidx.datastore:datastore-preferences`                                  | 1.1.1                  | Apache-2.0, © The Android Open Source Project |
 
 The WireGuard tunnel library compiles the upstream userspace implementation (`wg-go`, derived
 from `wireguard-go`) and `wireguard-tools` at build time via CMake. Both are GPL-2.0

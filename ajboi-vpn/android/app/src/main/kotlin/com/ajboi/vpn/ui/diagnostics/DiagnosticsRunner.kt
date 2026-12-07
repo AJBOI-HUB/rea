@@ -18,9 +18,10 @@ import java.net.InetAddress
  * and safe to paste into a support ticket.
  */
 class DiagnosticsRunner(
-    private val app: AjboiVpnApp,
+    private val context: Context,
 ) {
-    private val context: Context get() = app.applicationContext
+    private val app: AjboiVpnApp = context.applicationContext as AjboiVpnApp
+
     suspend fun run(): List<DiagnosticCheck> = withContext(Dispatchers.IO) {
         val checks = mutableListOf<DiagnosticCheck>()
 

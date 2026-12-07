@@ -1,0 +1,16 @@
+{
+  "serverId": "srv_contract",
+  "configId": "cfg__P-fdgebGamWJg4v",
+  "interfaceAddress": "10.67.0.2/32",
+  "interfaceAddressV6": "fd00:0a43:0000::2/128",
+  "privateKey": "",
+  "peerPublicKey": "13+VxOOzSjGzVlCbqZ66UlRVvQtT6+1SAjDrD0VARgU=",
+  "presharedKey": "owpRTjN5TNQmTFcYda1ul/6nA835Qn4Gy1KoAPgb4Qg=",
+  "endpoint": "contract-1.example.net:51820",
+  "allowedIps": ["0.0.0.0/0", "::/0"],
+  "dns": ["10.67.0.1"],
+  "mtu": 1380,
+  "persistentKeepalive": 25,
+  "issuedAt": 1796618399,
+  "expiresAt": 1796661599
+}
