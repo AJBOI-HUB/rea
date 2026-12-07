@@ -93,9 +93,13 @@ class AjboiVpnService : VpnService() {
             app.container.network.changes().collect { current ->
                 val last = previous
                 previous = current
-                val switched = last != null && (last.wifi != current.wifi || last.cellular != current.cellular)
+                // Only a handover *into* a usable transport counts. Reacting while the device is
+                // briefly offline would tear down a tunnel that is about to recover on its own.
+                val switched = last != null &&
+                    current.available &&
+                    (last.wifi != current.wifi || last.cellular != current.cellular)
                 val healthy = userWantsVpn.get() && _state.value is VpnState.Connected
-                if (switched && healthy && current.available && !reconnectInFlight.get()) {
+                if (switched && healthy && !reconnectInFlight.get()) {
                     val enabled = app.container.settings.networkSwitching().first()
                     if (enabled) {
                         Log.i(TAG, "Underlying network changed; re-establishing tunnel")
