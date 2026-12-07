@@ -26,6 +26,9 @@ Two independent jobs, triggered by changes under `ajboi-vpn/**` (and on manual d
 **android** — JDK 17 + Android SDK 35:
 
 - `:app:testDebugUnitTest` (unit-test report uploaded even on failure)
+- a check that **at least 40 tests actually ran**: a Gradle test task also succeeds when it
+  discovers no test classes, so without this a source-set regression could leave the job green
+  while asserting nothing
 - `:app:assembleDebug`
 - `:app:lintDebug`
 - uploads `ajboi-vpn-debug-apk` as an artifact (30-day retention)
@@ -48,6 +51,17 @@ cd ../android && ./gradlew :app:testDebugUnitTest :app:assembleDebug :app:lintDe
 
 The development sandbox where this feature was written has no Android SDK and cannot reach
 Maven Central or Google Maven, so the app there is type-checked and unit-tested against stubbed
-platform signatures but never built. The `android` job is the first place the app is compiled
+platform signatures but never built. The `android` job is the only place the app is compiled
 against the real `com.wireguard.android:tunnel`, AndroidX and Compose artifacts, and its
 artifact is the installable APK.
+
+That gap was not theoretical. The first real build found three defects the stubs could not:
+
+- `com.wireguard.android:tunnel:1.0.20231018` **was never published to Maven Central** — it
+  exists only as an upstream git tag, so `:app:checkDebugAarMetadata` failed with
+  `ModuleVersionNotFoundException`. Pinned to the newest published release built against
+  compileSdk 34 (`1.0.20230706`). Pin published artifacts, not tags.
+- two `LocalContext.current` reads sat inside `scope.launch { }` lambdas in `MainActivity`,
+  which does not compile because that property is `@Composable`.
+
+Both are fixed and the job is green (40 tests, 0 failures, 14 MB debug APK).

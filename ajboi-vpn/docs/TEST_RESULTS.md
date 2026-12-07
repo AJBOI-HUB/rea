@@ -16,12 +16,16 @@ A JDK 25 runtime and the Kotlin 2.1.10 compiler were obtained from PyPI and npm,
 sources _can_ be type-checked and their JVM unit tests _can_ be executed here (results below).
 That is not the same as a Gradle build:
 
-- **No APK exists in this repository.** Maven Central and Google Maven are unreachable from the
-  sandbox (`curl` returns 000), so `com.wireguard.android:tunnel`, AndroidX and Compose cannot be
-  resolved. For the type-check those libraries were replaced by hand-written stubs of their
-  public surface (`android.*`, `androidx.*`, `com.wireguard.*`, `kotlinx.coroutines.flow.*`).
-  Stubs prove the app's own code is internally consistent against those signatures; they cannot
-  prove a real AGP/Compose build succeeds, and that build has **not** been observed green here.
+- **Maven Central and Google Maven are unreachable from the sandbox** (`curl` returns 000), so
+  `com.wireguard.android:tunnel`, AndroidX and Compose cannot be resolved here. For the local
+  type-check those libraries were replaced by hand-written stubs of their public surface
+  (`android.*`, `androidx.*`, `com.wireguard.*`, `kotlinx.coroutines.flow.*`). Stubs prove the
+  app's own code is internally consistent against those signatures, nothing more — and they did
+  hide real defects: two Compose errors and a dependency coordinate only appeared when CI
+  compiled the app for real.
+- **The APK is built in CI, not here.** The real AGP/Compose build _has_ been observed green
+  (see "How these get verified without this sandbox"). The APK is a CI artifact, not a committed
+  file, so a fresh clone has no APK until the workflow runs.
 - **No device install, VPN consent, handshake, or battery test has been performed.** See "Not
   yet executed" below.
 
@@ -190,18 +194,29 @@ The workflow at `.github/workflows/ajboi-vpn.yml` runs on every push that touche
   `:app:lintDebug`, an APK artifact upload, and an `aapt2` manifest inspection that fails unless
   both `VpnService` declarations, `BIND_VPN_SERVICE` and `allowBackup=false` are present.
 
-That workflow is written and validated (YAML parses, shell steps exercised against a stub SDK),
-but **it has not run yet**: GitHub Actions is not enabled on `AJBOI-HUB/rea`, which only a
-repository admin can change. The Android job is therefore the gate for acceptance criteria 1-2
-once it is switched on. Criteria 3-14 need a physical device and a provisioned exit node; the
-workflow cannot assert them and does not pretend to.
+That workflow **runs and is green** on `AJBOI-HUB/rea` (run
+[`47756071122`](https://github.com/AJBOI-HUB/rea/actions/runs/47756071122)). The Android job
+reports **40 tests in 6 classes, 0 failures** — the same 40 that pass locally — and produces a
+**14 MB debug APK** as the `ajboi-vpn-debug-apk` artifact, so acceptance criteria 1-2 are met
+by CI rather than by assertion. Two things worth knowing about how that job is built:
+
+- A Gradle test task succeeds when it discovers no test classes, so the job counts the JUnit
+  XML and fails unless it sees at least 40 tests. A green Android job therefore means tests
+  actually executed, not that the task quietly did nothing.
+- `:app` is the only place the app is compiled against the real `com.wireguard.android:tunnel`
+  AAR, AndroidX and Compose. The local sandbox has no Android SDK and cannot reach Maven, so
+  the Kotlin there was previously only checked against hand-written stubs; three real defects
+  surfaced the first time CI compiled it (a WireGuard version that was tagged upstream but
+  never published, and two `LocalContext.current` reads inside coroutine lambdas).
+
+Criteria 3-14 need a physical device and a provisioned exit node; the workflow cannot assert
+them and does not pretend to.
 
 ## Honest summary
 
 - Server-side and protocol logic: implemented and tested against real HTTP, real crypto and a
   real WireGuard agent protocol.
-- Android tunnel engine: implemented against the documented upstream API, type-checked with
-  the Kotlin compiler against stubbed platform signatures, unit-tested on a real JVM, **not
-  built into an APK** and never run on a device.
+- Android tunnel engine: implemented against the published upstream library, **compiled into
+  a real debug APK by CI** with its 40 unit tests passing, and never run on a device.
 - No production exit server exists. The app is awaiting provisioning; the directory is empty
   until an operator registers one, and the UI says exactly that.
