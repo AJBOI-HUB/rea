@@ -38,11 +38,12 @@ Unit tests (`android/app/src/test`), executed on a real JVM:
 ```
 WireGuardProfileTest      6 pass   wg-quick text, IPv6+PSK capture, no key in toString, expiry
 BestServerSelectorTest    6 pass   latency vs load, maintenance/offline/capacity, unprobed=neutral
-ControlPlaneJsonTest     14 pass   parser: truncation, trailing bytes, nesting, size, escapes, types
+ControlPlaneJsonTest     15 pass   parser: truncation, trailing bytes, nesting, size, escapes, types,
+                                   plus IPv6 leak-safety must be earned by the issued profile
 ProfileCodecTest          5 pass   at-rest profile: full round-trip, optional fields, fail-closed
 ContractFixturesTest      5 pass   payloads captured from the live control plane (below)
                           --
-                          35 run, 0 failed
+                          36 run, 0 failed
 ```
 
 `ContractFixturesTest` parses bytes produced by `infra/test/contract-capture.mjs`, which boots
@@ -62,6 +63,8 @@ Compiler-surfaced defects fixed while doing this (all in app code, all previousl
 | `DiagnosticsRunner(application as AjboiVpnApp)` inside a `@Composable`                            | `application` is not in scope there; diagnostics would not compile                                                    |
 | `return` inside a `Column` content lambda in `LocationsScreen`                                    | Illegal non-local return; screen would not compile                                                                    |
 | Settings flows consumed as properties after moving off DataStore                                  | Every settings screen would fail to compile                                                                           |
+| `Connected(ipv6LeakSafe = true)` hardcoded while `allowedIps` can be IPv4-only                    | The UI would tell a user IPv6 was protected while v6 traffic left the device in the clear                             |
+| `Failed` not set when VPN consent was missing on the service path                                 | UI could sit on "Preparing" forever with no actionable error                                                          |
 | `kotlinx.serialization` + `androidx.security-crypto` + `androidx.datastore` dependencies          | Removed: replaced by `net/Json.kt`, `DeviceKeyBox`, `SharedPreferences`; smaller APK, one keystore layer              |
 
 ### Control plane — `npm test` (node:test): 41/41 pass
