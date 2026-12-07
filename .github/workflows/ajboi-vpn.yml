@@ -153,6 +153,33 @@ jobs:
           fi
           exit "$status"
 
+      # A unit-test task that discovers no test classes still succeeds, so a source-set change
+      # would leave this job green while asserting nothing. Count the JUnit XML and require the
+      # suite the repository actually has.
+      - name: Assert the unit tests actually ran
+        working-directory: ajboi-vpn/android
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          xml=(app/build/test-results/testDebugUnitTest/TEST-*.xml)
+          if [ ${#xml[@]} -eq 0 ]; then
+            echo "::error title=Unit tests::no JUnit XML results were produced"
+            exit 1
+          fi
+          total() { grep -ho "$1=\"[0-9]*\"" "${xml[@]}" | grep -o '[0-9]*' | awk '{s+=$1} END {print s+0}'; }
+          tests=$(total tests); failures=$(total failures); errors=$(total errors)
+          echo "classes=${#xml[@]} tests=$tests failures=$failures errors=$errors"
+          echo "::notice title=Unit tests::$tests tests in ${#xml[@]} classes, $failures failures, $errors errors"
+          if [ "$failures" -ne 0 ] || [ "$errors" -ne 0 ]; then
+            echo "::error title=Unit tests::$failures failures / $errors errors"
+            exit 1
+          fi
+          if [ "$tests" -lt 40 ]; then
+            echo "::error title=Unit tests::expected at least 40 tests, ran $tests"
+            exit 1
+          fi
+
       - name: Publish test report
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
