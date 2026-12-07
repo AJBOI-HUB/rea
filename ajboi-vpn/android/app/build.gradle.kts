@@ -99,11 +99,16 @@ android {
 dependencies {
     // WireGuard: the official upstream userspace library (wg-go + wg-tools).
     // Version strategy is documented in docs/BUILD.md:
-    //   1.0.20231018 is built against compileSdk 34 and is the newest upstream tag that a
-    //   compileSdk 35 / AGP 8.7 toolchain can consume without an AAR-metadata conflict.
-    //   To move to the 2025+ tags (compileSdk 36) bump compileSdk/targetSdk to 36 and
-    //   AGP to 8.10+/Gradle 8.14, then change the version below.
-    implementation("com.wireguard.android:tunnel:${project.findProperty("ajboiWireGuardVersion") ?: "1.0.20231018"}")
+    //   Pin a version that is actually PUBLISHED to Maven Central, not merely tagged upstream.
+    //   upstream git tags and Maven artifacts do not line up (1.0.20231018 is a tag only and
+    //   never reached Maven, which fails the build with ModuleVersionNotFoundException), so
+    //   verify a candidate against
+    //     https://repo1.maven.org/maven2/com/wireguard/android/tunnel/maven-metadata.xml
+    //   before changing it. 1.0.20230706 is the newest published release built against
+    //   compileSdk 34, which is what this compileSdk 35 / AGP 8.7 toolchain can consume;
+    //   the 2025+ artifacts declare compileSdk 36 and need compileSdk/targetSdk 36 plus
+    //   AGP 8.10+/Gradle 8.14.
+    implementation("com.wireguard.android:tunnel:${project.findProperty("ajboiWireGuardVersion") ?: "1.0.20230706"}")
 
     val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
     implementation(composeBom)

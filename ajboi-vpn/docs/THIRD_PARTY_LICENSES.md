@@ -7,7 +7,7 @@ dependency; this list is the attribution required by those licences.
 
 | Component                                                                   | Version                | Licence                                       |
 | --------------------------------------------------------------------------- | ---------------------- | --------------------------------------------- |
-| `com.wireguard.android:tunnel` (WireGuard for Android, `wg-go`, `wg-tools`) | 1.0.20231018           | Apache-2.0, © WireGuard LLC                   |
+| `com.wireguard.android:tunnel` (WireGuard for Android, `wg-go`, `wg-tools`) | 1.0.20230706           | Apache-2.0, © WireGuard LLC                   |
 | Kotlin standard library, kotlinx.coroutines                                 | 2.1.10 / 1.9.0         | Apache-2.0, © JetBrains s.r.o.                |
 | AndroidX core-ktx, activity-compose, lifecycle-*                            | 1.15.0 / 1.9.3 / 2.8.7 | Apache-2.0, © The Android Open Source Project |
 | Jetpack Compose (ui, material3, material-icons-extended)                    | BOM 2024.12.01         | Apache-2.0, © The Android Open Source Project |

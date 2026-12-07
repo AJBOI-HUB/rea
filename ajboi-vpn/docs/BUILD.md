@@ -54,10 +54,15 @@ debug key.
 | Kotlin                         | 2.1.10       | Compose compiler ships with the Kotlin plugin                  |
 | compileSdk / targetSdk         | 35           | Required by `FOREGROUND_SERVICE_SPECIAL_USE`                   |
 | minSdk                         | 24           | WireGuard tunnel library minimum                               |
-| `com.wireguard.android:tunnel` | 1.0.20231018 | Newest upstream tag buildable with compileSdk 35               |
+| `com.wireguard.android:tunnel` | 1.0.20230706 | Newest _published_ release built against compileSdk 34)        |
 | Compose BOM                    | 2024.12.01   | Aligned Compose/Material3 versions                             |
 
-To move to the 2025+ WireGuard tags (compileSdk 36), bump `compileSdk`/`targetSdk` to 36,
+Pin a version that is published to Maven Central, not merely tagged upstream: the two do
+not line up, and `1.0.20231018` (the newest tag before the 2025 releases) was never
+published, so it fails with `ModuleVersionNotFoundException`. Check a candidate against
+<https://repo1.maven.org/maven2/com/wireguard/android/tunnel/maven-metadata.xml> first.
+
+To move to the 2025+ WireGuard releases (compileSdk 36), bump `compileSdk`/`targetSdk` to 36,
 AGP to 8.10+, Gradle to 8.14, then run:
 
 ```bash
