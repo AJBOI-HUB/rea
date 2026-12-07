@@ -12,13 +12,13 @@ docs/      Architecture, security model, runbook, build + test results
 
 ## Status — read this before anything else
 
-| Layer | State |
-| --- | --- |
-| Control plane | Implemented, 41 automated tests passing, dashboard smoke-tested over HTTP |
-| Exit-node agent | Implemented, 5 tests passing, driven end-to-end by the control plane |
-| Local dev exit node | Implemented (boringtun + agent via docker compose), RFC 7748 key check passing |
-| Android app | Fully implemented (tunnel service, 5 screens, encrypted key storage) — **not compiled in this sandbox** |
-| Production exit servers | **None provisioned.** The app shows "Awaiting server provisioning" until you deploy one |
+| Layer                   | State                                                                                                   |
+| ----------------------- | ------------------------------------------------------------------------------------------------------- |
+| Control plane           | Implemented, 41 automated tests passing, dashboard smoke-tested over HTTP                               |
+| Exit-node agent         | Implemented, 5 tests passing, driven end-to-end by the control plane                                    |
+| Local dev exit node     | Implemented (boringtun + agent via docker compose), RFC 7748 key check passing                          |
+| Android app             | Fully implemented (tunnel service, 5 screens, encrypted key storage) — **not compiled in this sandbox** |
+| Production exit servers | **None provisioned.** The app shows "Awaiting server provisioning" until you deploy one                 |
 
 The sandbox that produced this had no JDK, Android SDK, device or Docker, and could not reach
 Google Maven or Maven Central, so the APK could not be built here. Everything server-side was
@@ -28,6 +28,7 @@ tests that ran and the device acceptance tests that still must be run on hardwar
 ## Quick start
 
 ### 1. Control plane
+
 ```bash
 cd backend
 npm install
@@ -38,14 +39,17 @@ npm start                       # http://localhost:8080/admin/
 ```
 
 ### 2. A real WireGuard exit node on your machine
+
 ```bash
 cd infra
 ./scripts/dev-server.sh up      # boringtun on udp/51820 + agent on 8788
 ```
+
 Register the printed public key + agent URL in the dashboard, click **Probe**, and the node
 goes `online`.
 
 ### 3. The app
+
 ```bash
 cd android
 cp local.properties.example local.properties     # set sdk.dir

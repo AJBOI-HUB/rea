@@ -2,31 +2,32 @@
 
 ## Threat model
 
-| Adversary | Protected? | Notes |
-| --- | --- | --- |
-| Passive network observer (ISP, Wi-Fi) | **Yes** | WireGuard: ChaCha20-Poly1305, Curve25519, optional 32-byte PSK |
-| Destination website | **Yes** (IP hidden) | It sees the exit node's IP, not yours |
-| Malicious exit-node operator reading traffic | **No** | Any VPN operator can see metadata; destinations are not logged by AJBOI |
-| Someone who steals the control-plane DB | **Partially** | No client private keys, no plaintext tokens; device↔server mapping is visible |
-| Someone who steals the exit server disk | **Partially** | Server private key is on disk (mode 600); compromise requires host access |
-| Account correlation / browser fingerprint | **No** | A VPN is not anonymity; see the privacy policy |
+| Adversary                                    | Protected?          | Notes                                                                         |
+| -------------------------------------------- | ------------------- | ----------------------------------------------------------------------------- |
+| Passive network observer (ISP, Wi-Fi)        | **Yes**             | WireGuard: ChaCha20-Poly1305, Curve25519, optional 32-byte PSK                |
+| Destination website                          | **Yes** (IP hidden) | It sees the exit node's IP, not yours                                         |
+| Malicious exit-node operator reading traffic | **No**              | Any VPN operator can see metadata; destinations are not logged by AJBOI       |
+| Someone who steals the control-plane DB      | **Partially**       | No client private keys, no plaintext tokens; device↔server mapping is visible |
+| Someone who steals the exit server disk      | **Partially**       | Server private key is on disk (mode 600); compromise requires host access     |
+| Account correlation / browser fingerprint    | **No**              | A VPN is not anonymity; see the privacy policy                                |
 
 ## Cryptography and key handling
 
-| Material | Where it lives | Protection |
-| --- | --- | --- |
-| Client WireGuard private key | Device only, memory + encrypted file | AES-256-GCM with a non-exportable Android Keystore key, inside `EncryptedFile` (AES-GCM-HKDF) |
-| Client public key | Control plane DB, exit node | Public by design |
-| Preshared key (per peer) | Device + control plane + exit node | Canonical WireGuard base64, 32 random bytes |
-| Server WireGuard private key | Exit node `/etc/ajboi/server_private.key` | mode 600, never leaves the host, never in an API |
-| Agent token | SHA-256 in DB; plaintext on exit node + control-plane env | Bearer over TLS; returned once at registration |
-| Device token | SHA-256 in DB; plaintext only on device | Random 256-bit, keystore-sealed |
-| Admin password | scrypt (N=2^15, r=8, p=1), per-user salt | Never logged, never returned |
-| Admin session | SHA-256 of a 256-bit token | HttpOnly, SameSite=Strict, Secure in production; CSRF token required on writes |
+| Material                     | Where it lives                                            | Protection                                                                                    |
+| ---------------------------- | --------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Client WireGuard private key | Device only, memory + encrypted file                      | AES-256-GCM with a non-exportable Android Keystore key, inside `EncryptedFile` (AES-GCM-HKDF) |
+| Client public key            | Control plane DB, exit node                               | Public by design                                                                              |
+| Preshared key (per peer)     | Device + control plane + exit node                        | Canonical WireGuard base64, 32 random bytes                                                   |
+| Server WireGuard private key | Exit node `/etc/ajboi/server_private.key`                 | mode 600, never leaves the host, never in an API                                              |
+| Agent token                  | SHA-256 in DB; plaintext on exit node + control-plane env | Bearer over TLS; returned once at registration                                                |
+| Device token                 | SHA-256 in DB; plaintext only on device                   | Random 256-bit, keystore-sealed                                                               |
+| Admin password               | scrypt (N=2^15, r=8, p=1), per-user salt                  | Never logged, never returned                                                                  |
+| Admin session                | SHA-256 of a 256-bit token                                | HttpOnly, SameSite=Strict, Secure in production; CSRF token required on writes                |
 
 ### What is provably absent from logs and APIs
 
 Automated tests assert that:
+
 - `GET /v1/servers` contains no `agentToken`, `agent_token`, `private`, `password`.
 - `POST /v1/peers` returns `privateKey: ""`.
 - The admin server list never re-returns an agent token.

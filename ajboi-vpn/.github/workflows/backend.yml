@@ -2,9 +2,14 @@ name: backend
 
 on:
   push:
-    paths: ['ajboi-vpn/backend/**', 'ajboi-vpn/infra/**', '.github/workflows/backend.yml']
+    paths:
+      [
+        "ajboi-vpn/backend/**",
+        "ajboi-vpn/infra/**",
+        ".github/workflows/backend.yml",
+      ]
   pull_request:
-    paths: ['ajboi-vpn/backend/**', 'ajboi-vpn/infra/**']
+    paths: ["ajboi-vpn/backend/**", "ajboi-vpn/infra/**"]
 
 jobs:
   test:
@@ -13,7 +18,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: "22"
       - name: Install
         working-directory: ajboi-vpn/backend
         run: npm ci
@@ -50,7 +55,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: "17"
       - uses: android-actions/setup-android@v3
       - name: SDK components
         run: |

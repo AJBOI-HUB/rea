@@ -6,7 +6,7 @@
  * place that talks to it. Network calls are wrapped so a flapping agent cannot stall the
  * public API: short timeouts, no retries on the hot path, and health state is pulled, not pushed.
  */
-import type { ServerRow } from './servers.ts';
+import type { ServerRow } from "./servers.ts";
 
 export interface AgentPeerSpec {
   publicKey: string;
@@ -27,7 +27,7 @@ export class AgentError extends Error {
   readonly status: number;
   constructor(message: string, status: number) {
     super(message);
-    this.name = 'AgentError';
+    this.name = "AgentError";
     this.status = status;
   }
 }
@@ -52,7 +52,7 @@ export class AgentClient {
     path: string,
     init: RequestInit = {},
   ): Promise<T> {
-    if (!server.agent_url) throw new AgentError('server has no agent_url', 412);
+    if (!server.agent_url) throw new AgentError("server has no agent_url", 412);
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.timeoutMs);
     try {
@@ -60,13 +60,17 @@ export class AgentClient {
         ...init,
         signal: controller.signal,
         headers: {
-          'content-type': 'application/json',
+          "content-type": "application/json",
           authorization: `Bearer ${token}`,
           ...(init.headers ?? {}),
         },
       });
       const text = await res.text();
-      if (!res.ok) throw new AgentError(`agent ${res.status}: ${text.slice(0, 200)}`, res.status);
+      if (!res.ok)
+        throw new AgentError(
+          `agent ${res.status}: ${text.slice(0, 200)}`,
+          res.status,
+        );
       return (text ? JSON.parse(text) : {}) as T;
     } catch (err) {
       if (err instanceof AgentError) throw err;
@@ -77,14 +81,27 @@ export class AgentClient {
   }
 
   async health(server: ServerRow, token: string): Promise<AgentHealth> {
-    return this.call<AgentHealth>(server, token, '/health', { method: 'GET' });
+    return this.call<AgentHealth>(server, token, "/health", { method: "GET" });
   }
 
-  async addPeer(server: ServerRow, token: string, spec: AgentPeerSpec): Promise<void> {
-    await this.call(server, token, '/peers', { method: 'POST', body: JSON.stringify(spec) });
+  async addPeer(
+    server: ServerRow,
+    token: string,
+    spec: AgentPeerSpec,
+  ): Promise<void> {
+    await this.call(server, token, "/peers", {
+      method: "POST",
+      body: JSON.stringify(spec),
+    });
   }
 
-  async removePeer(server: ServerRow, token: string, publicKey: string): Promise<void> {
-    await this.call(server, token, `/peers/${encodeURIComponent(publicKey)}`, { method: 'DELETE' });
+  async removePeer(
+    server: ServerRow,
+    token: string,
+    publicKey: string,
+  ): Promise<void> {
+    await this.call(server, token, `/peers/${encodeURIComponent(publicKey)}`, {
+      method: "DELETE",
+    });
   }
 }

@@ -3,12 +3,14 @@
 ## Android app
 
 ### Requirements
+
 - JDK 17
 - Android SDK with platform 35, build-tools 35.0.0, NDK 27.x and CMake 3.22+
   (the WireGuard userspace library compiles `wg-go` from source via CMake)
 - ~4 GB free disk for the first build
 
 ### Commands
+
 ```bash
 cd ajboi-vpn/android
 cp local.properties.example local.properties   # then edit sdk.dir
@@ -20,13 +22,16 @@ cp local.properties.example local.properties   # then edit sdk.dir
 APK output: `app/build/outputs/apk/debug/app-debug.apk`.
 
 ### Point the app at your control plane
+
 ```bash
 ./gradlew :app:assembleDebug -PajboiApiBaseUrl=https://api.example.net/
 ```
+
 The default (`https://api.ajboi.vpn/`) is a placeholder and will fail until you deploy a
 control plane — the app shows "control plane unreachable" rather than a fake server list.
 
 ### Signing a release build
+
 Never commit keystores. The build reads, in order, the environment or `~/.gradle/gradle.properties`:
 
 ```
@@ -41,15 +46,16 @@ Or a git-ignored `android/signing.properties` with the same keys. If none are pr
 debug key.
 
 ### Toolchain pinning
-| Component | Version | Why |
-| --- | --- | --- |
-| AGP | 8.7.3 | Last 8.x line with the stable Compose/Kotlin pairing used here |
-| Gradle | 8.11.1 | Matches AGP 8.7.x requirements |
-| Kotlin | 2.1.10 | Compose compiler ships with the Kotlin plugin |
-| compileSdk / targetSdk | 35 | Required by `FOREGROUND_SERVICE_SPECIAL_USE` |
-| minSdk | 24 | WireGuard tunnel library minimum |
-| `com.wireguard.android:tunnel` | 1.0.20231018 | Newest upstream tag buildable with compileSdk 35 |
-| Compose BOM | 2024.12.01 | Aligned Compose/Material3 versions |
+
+| Component                      | Version      | Why                                                            |
+| ------------------------------ | ------------ | -------------------------------------------------------------- |
+| AGP                            | 8.7.3        | Last 8.x line with the stable Compose/Kotlin pairing used here |
+| Gradle                         | 8.11.1       | Matches AGP 8.7.x requirements                                 |
+| Kotlin                         | 2.1.10       | Compose compiler ships with the Kotlin plugin                  |
+| compileSdk / targetSdk         | 35           | Required by `FOREGROUND_SERVICE_SPECIAL_USE`                   |
+| minSdk                         | 24           | WireGuard tunnel library minimum                               |
+| `com.wireguard.android:tunnel` | 1.0.20231018 | Newest upstream tag buildable with compileSdk 35               |
+| Compose BOM                    | 2024.12.01   | Aligned Compose/Material3 versions                             |
 
 To move to the 2025+ WireGuard tags (compileSdk 36), bump `compileSdk`/`targetSdk` to 36,
 AGP to 8.10+, Gradle to 8.14, then run:

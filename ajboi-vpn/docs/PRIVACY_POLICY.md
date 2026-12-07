@@ -19,13 +19,13 @@ key. The control plane stores only the SHA-256 hash of the token.
 
 ## 2. What the service stores
 
-| Data | Why | Retention |
-| --- | --- | --- |
-| Device id + token hash | Authenticate peer requests, rate-limit abuse, allow revocation | Until the device is revoked or data is purged |
-| WireGuard **public** key per peer | Configure the exit node | Until the lease expires or is released |
-| Assigned tunnel address | Route traffic back to your device | Same as the lease (12 h, renewable) |
-| Per-peer byte counters | Capacity planning and enforcing fair use | Aggregate only, not linked to destinations |
-| Admin audit entries | Accountability for operator actions | 300 most recent entries shown; prune to policy |
+| Data                              | Why                                                            | Retention                                      |
+| --------------------------------- | -------------------------------------------------------------- | ---------------------------------------------- |
+| Device id + token hash            | Authenticate peer requests, rate-limit abuse, allow revocation | Until the device is revoked or data is purged  |
+| WireGuard **public** key per peer | Configure the exit node                                        | Until the lease expires or is released         |
+| Assigned tunnel address           | Route traffic back to your device                              | Same as the lease (12 h, renewable)            |
+| Per-peer byte counters            | Capacity planning and enforcing fair use                       | Aggregate only, not linked to destinations     |
+| Admin audit entries               | Accountability for operator actions                            | 300 most recent entries shown; prune to policy |
 
 **Never stored:** WireGuard private keys, destination IPs, DNS queries, packet contents,
 session content, or the sites you visit.

@@ -2,12 +2,12 @@
 
 ## 1. What you need before launch
 
-| Resource | Minimum | Notes |
-| --- | --- | --- |
-| Exit server | 1 × 1 vCPU / 1 GB VPS with a public IPv4 | Hetzner, DigitalOcean, Vultr, OVH — any provider that permits VPN traffic |
-| Control-plane host | 1 small VPS + a DNS name | Can be the same host; keep it separate for a real deployment |
-| DNS | `api.<domain>` and `vpn-<city>.<domain>` | The app dials the API over HTTPS and the server hostname over UDP |
-| TLS | Automatic via Caddy | Agent and API both terminate TLS at the edge |
+| Resource           | Minimum                                  | Notes                                                                     |
+| ------------------ | ---------------------------------------- | ------------------------------------------------------------------------- |
+| Exit server        | 1 × 1 vCPU / 1 GB VPS with a public IPv4 | Hetzner, DigitalOcean, Vultr, OVH — any provider that permits VPN traffic |
+| Control-plane host | 1 small VPS + a DNS name                 | Can be the same host; keep it separate for a real deployment              |
+| DNS                | `api.<domain>` and `vpn-<city>.<domain>` | The app dials the API over HTTPS and the server hostname over UDP         |
+| TLS                | Automatic via Caddy                      | Agent and API both terminate TLS at the edge                              |
 
 **Nothing is pre-provisioned.** The app shows an empty server list with "Awaiting server
 provisioning" until you register at least one server. This is intentional: AJBOI does not ship
@@ -61,6 +61,7 @@ host (`/etc/ajboi/server_private.key`, mode 600).
 ## 4. Register the node
 
 Dashboard → **Servers** → fill the form:
+
 - `hostname`: `vpn-lag1.yourdomain` (DNS name — IP literals are rejected)
 - `publicKey`: from step 3
 - `agentUrl`: `https://vpn-lag1.yourdomain`
@@ -83,15 +84,15 @@ the choice; no app rebuild is required.
 
 ## 6. Routine operations
 
-| Task | Where |
-| --- | --- |
-| See fleet health | Dashboard → Overview (auto-refresh 30 s) |
+| Task                        | Where                                                                      |
+| --------------------------- | -------------------------------------------------------------------------- |
+| See fleet health            | Dashboard → Overview (auto-refresh 30 s)                                   |
 | Take a node out of rotation | Servers → **Maintenance** (new peers refused, existing peers keep working) |
-| Drop a compromised node | Servers → **Revoke** (all its peers are revoked immediately) |
-| Drop an abusive install | Devices → **Revoke** |
-| Check who changed what | Audit log tab (last 300 entries) |
-| Expire stale leases now | `POST /admin/api/maintenance/sweep` with a session + CSRF |
-| Back up | `sqlite3 /var/lib/ajboi/ajboi.db ".backup /secure/ajboi-$(date +%F).db"` |
+| Drop a compromised node     | Servers → **Revoke** (all its peers are revoked immediately)               |
+| Drop an abusive install     | Devices → **Revoke**                                                       |
+| Check who changed what      | Audit log tab (last 300 entries)                                           |
+| Expire stale leases now     | `POST /admin/api/maintenance/sweep` with a session + CSRF                  |
+| Back up                     | `sqlite3 /var/lib/ajboi/ajboi.db ".backup /secure/ajboi-$(date +%F).db"`   |
 
 ## 7. Monitoring
 
@@ -104,11 +105,13 @@ the choice; no app rebuild is required.
 ## 8. Incident response
 
 **Suspected server compromise**
+
 1. Dashboard → Revoke the server. Every peer on it is dropped and the hostname leaves the directory.
 2. Rebuild the host from scratch; `install-exit-node.sh` regenerates keys if `/etc/ajboi` is removed.
 3. Register it again with a new id and a new agent token.
 
 **Suspected control-plane compromise**
+
 1. Rotate every `AJBOI_AGENT_TOKEN_*` and update the agents.
 2. Revoke all admin sessions (`DELETE FROM admin_sessions`), rotate admin passwords.
 3. Client private keys are not on the control plane; only public keys and hashed device tokens

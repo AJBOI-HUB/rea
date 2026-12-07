@@ -4,14 +4,14 @@
  * The fake agent records exactly which peers it was asked to add/remove, so tests can prove
  * that a client config is only handed out after the server side accepted the peer.
  */
-import { buildApp } from '../src/app.ts';
-import { openDatabase, type Db } from '../src/db.ts';
-import { AgentClient } from '../src/services/agent.ts';
-import { registerServer } from '../src/services/servers.ts';
-import { createAdmin } from '../src/services/auth.ts';
-import type { FastifyInstance } from 'fastify';
+import { buildApp } from "../src/app.ts";
+import { openDatabase, type Db } from "../src/db.ts";
+import { AgentClient } from "../src/services/agent.ts";
+import { registerServer } from "../src/services/servers.ts";
+import { createAdmin } from "../src/services/auth.ts";
+import type { FastifyInstance } from "fastify";
 
-export const SERVER_ID = 'srv_lagos1';
+export const SERVER_ID = "srv_lagos1";
 
 export interface FakeAgentState {
   peers: Map<string, { allowedIp: string; presharedKey: string | null }>;
@@ -29,14 +29,20 @@ export function fakeAgent(): { agent: AgentClient; state: FakeAgentState } {
     rxBytes: 1024,
     txBytes: 2048,
   };
-  const fetchImpl = (async (input: string | URL | Request, init?: RequestInit) => {
+  const fetchImpl = (async (
+    input: string | URL | Request,
+    init?: RequestInit,
+  ) => {
     const url = new URL(String(input));
-    const auth = (init?.headers as Record<string, string> | undefined)?.authorization;
-    if (auth !== 'Bearer test-agent-token') {
-      return new Response(JSON.stringify({ error: 'unauthorized' }), { status: 401 });
+    const auth = (init?.headers as Record<string, string> | undefined)
+      ?.authorization;
+    if (auth !== "Bearer test-agent-token") {
+      return new Response(JSON.stringify({ error: "unauthorized" }), {
+        status: 401,
+      });
     }
-    if (url.pathname === '/health') {
-      if (state.failHealth) return new Response('down', { status: 500 });
+    if (url.pathname === "/health") {
+      if (state.failHealth) return new Response("down", { status: 500 });
       return Response.json({
         up: true,
         peerCount: state.peers.size,
@@ -44,18 +50,25 @@ export function fakeAgent(): { agent: AgentClient; state: FakeAgentState } {
         txBytes: state.txBytes,
       });
     }
-    if (url.pathname === '/peers' && init?.method === 'POST') {
-      if (state.failAdds) return new Response('boom', { status: 500 });
-      const body = JSON.parse(String(init.body)) as { publicKey: string; allowedIp: string; presharedKey: string | null };
-      state.peers.set(body.publicKey, { allowedIp: body.allowedIp, presharedKey: body.presharedKey });
+    if (url.pathname === "/peers" && init?.method === "POST") {
+      if (state.failAdds) return new Response("boom", { status: 500 });
+      const body = JSON.parse(String(init.body)) as {
+        publicKey: string;
+        allowedIp: string;
+        presharedKey: string | null;
+      };
+      state.peers.set(body.publicKey, {
+        allowedIp: body.allowedIp,
+        presharedKey: body.presharedKey,
+      });
       return Response.json({ ok: true });
     }
-    if (url.pathname.startsWith('/peers/') && init?.method === 'DELETE') {
-      const key = decodeURIComponent(url.pathname.replace('/peers/', ''));
+    if (url.pathname.startsWith("/peers/") && init?.method === "DELETE") {
+      const key = decodeURIComponent(url.pathname.replace("/peers/", ""));
       const existed = state.peers.delete(key);
       return Response.json({ removed: existed });
     }
-    return new Response('not found', { status: 404 });
+    return new Response("not found", { status: 404 });
   }) as typeof fetch;
 
   return { agent: new AgentClient({ fetchImpl, timeoutMs: 1000 }), state };
@@ -68,9 +81,12 @@ export interface Harness {
   close: () => Promise<void>;
 }
 
-export async function harness(opts: { agentToken?: string } = {}): Promise<Harness> {
-  process.env.AJBOI_AGENT_TOKEN_SRV_LAGOS1 = opts.agentToken ?? 'test-agent-token';
-  const db = openDatabase(':memory:');
+export async function harness(
+  opts: { agentToken?: string } = {},
+): Promise<Harness> {
+  process.env.AJBOI_AGENT_TOKEN_SRV_LAGOS1 =
+    opts.agentToken ?? "test-agent-token";
+  const db = openDatabase(":memory:");
   const { agent, state } = fakeAgent();
   const app = await buildApp({ db, agent, secureCookies: false });
 
@@ -80,21 +96,21 @@ export async function harness(opts: { agentToken?: string } = {}): Promise<Harne
     db,
     {
       id: SERVER_ID,
-      name: 'Lagos 1',
-      country: 'Nigeria',
-      countryCode: 'NG',
-      city: 'Lagos',
-      hostname: 'lag1.ajboi.example.net',
+      name: "Lagos 1",
+      country: "Nigeria",
+      countryCode: "NG",
+      city: "Lagos",
+      hostname: "lag1.ajboi.example.net",
       port: 51820,
-      publicKey: 'xTIBA5rboUvnH4htodjb6e697QjLERt1NAB4mZqp8Dg=',
-      subnet: '10.66.0.0/24',
-      dns: '10.66.0.1',
+      publicKey: "xTIBA5rboUvnH4htodjb6e697QjLERt1NAB4mZqp8Dg=",
+      subnet: "10.66.0.0/24",
+      dns: "10.66.0.1",
       mtu: 1380,
       capacity: 3,
-      agentUrl: 'https://lag1.ajboi.example.net:8788',
+      agentUrl: "https://lag1.ajboi.example.net:8788",
       ipv6Enabled: true,
     },
-    'test',
+    "test",
   );
   db.prepare(
     "UPDATE servers SET status = 'online', last_health_at = datetime('now') WHERE id = ?",
@@ -111,8 +127,19 @@ export async function harness(opts: { agentToken?: string } = {}): Promise<Harne
   };
 }
 
-export async function createTestAdmin(db: Db, role: 'owner' | 'operator' | 'readonly' = 'owner') {
-  return createAdmin(db, { email: `${role}@ajboi.test`, password: 'correct horse battery staple', role }, 'test');
+export async function createTestAdmin(
+  db: Db,
+  role: "owner" | "operator" | "readonly" = "owner",
+) {
+  return createAdmin(
+    db,
+    {
+      email: `${role}@ajboi.test`,
+      password: "correct horse battery staple",
+      role,
+    },
+    "test",
+  );
 }
 
 export function bearer(token: string): Record<string, string> {

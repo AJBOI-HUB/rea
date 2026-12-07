@@ -11,8 +11,8 @@
  *    PUBLIC key plus its management API credentials, nothing else.
  */
 
-import { DatabaseSync } from 'node:sqlite';
-import { randomBytes, createHash, timingSafeEqual } from 'node:crypto';
+import { DatabaseSync } from "node:sqlite";
+import { randomBytes, createHash, timingSafeEqual } from "node:crypto";
 
 export type Db = DatabaseSync;
 
@@ -136,7 +136,7 @@ CREATE TABLE IF NOT EXISTS rate_limits (
 );
 `;
 
-export function openDatabase(path = ':memory:'): Db {
+export function openDatabase(path = ":memory:"): Db {
   const db = new DatabaseSync(path);
   db.exec(DDL);
   db.prepare(
@@ -147,22 +147,22 @@ export function openDatabase(path = ':memory:'): Db {
 }
 
 export function sha256(value: string): string {
-  return createHash('sha256').update(value, 'utf8').digest('hex');
+  return createHash("sha256").update(value, "utf8").digest("hex");
 }
 
 /** Constant-time comparison of a presented secret against a stored hash. */
 export function secretMatches(presented: string, storedHash: string): boolean {
-  const a = Buffer.from(sha256(presented), 'hex');
-  const b = Buffer.from(storedHash, 'hex');
+  const a = Buffer.from(sha256(presented), "hex");
+  const b = Buffer.from(storedHash, "hex");
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
 export function newId(prefix: string, bytes = 12): string {
-  return `${prefix}_${randomBytes(bytes).toString('base64url')}`;
+  return `${prefix}_${randomBytes(bytes).toString("base64url")}`;
 }
 
 export function newToken(bytes = 32): string {
-  return randomBytes(bytes).toString('base64url');
+  return randomBytes(bytes).toString("base64url");
 }
 
 /**
@@ -171,5 +171,5 @@ export function newToken(bytes = 32): string {
  * must use this, not `newToken`.
  */
 export function newWireGuardKey(): string {
-  return randomBytes(32).toString('base64');
+  return randomBytes(32).toString("base64");
 }

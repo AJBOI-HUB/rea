@@ -9,10 +9,10 @@
  *
  * The private key is never transmitted to, requested by, or stored on the control plane.
  */
-import { type Db, newId, newToken, newWireGuardKey, sha256 } from '../db.ts';
-import type { ServerRow } from './servers.ts';
-import { audit } from './servers.ts';
-import { hit } from './ratelimit.ts';
+import { type Db, newId, newToken, newWireGuardKey, sha256 } from "../db.ts";
+import type { ServerRow } from "./servers.ts";
+import { audit } from "./servers.ts";
+import { hit } from "./ratelimit.ts";
 
 export const LEASE_SECONDS = 12 * 60 * 60; // 12h soft lease; renewed on reconnect
 export const MAX_PEERS_PER_DEVICE = 3;
@@ -38,15 +38,15 @@ export class PeerError extends Error {
   readonly code: string;
   constructor(message: string, status: number, code: string) {
     super(message);
-    this.name = 'PeerError';
+    this.name = "PeerError";
     this.status = status;
     this.code = code;
   }
 }
 
 export function subnetBase(subnet: string): [number, number, number] {
-  const [base] = subnet.split('/');
-  const [a, b, c] = base.split('.').map(Number);
+  const [base] = subnet.split("/");
+  const [a, b, c] = base.split(".").map(Number);
   return [a, b, c];
 }
 
@@ -70,7 +70,7 @@ export function allocateAddress(db: Db, server: ServerRow): string {
     const candidate = `${a}.${b}.${c}.${host}`;
     if (!used.has(candidate)) return candidate;
   }
-  throw new PeerError('server subnet exhausted', 503, 'subnet_exhausted');
+  throw new PeerError("server subnet exhausted", 503, "subnet_exhausted");
 }
 
 /**
@@ -82,11 +82,11 @@ export function allocateAddress(db: Db, server: ServerRow): string {
  */
 export function derivedV6(server: ServerRow, v4: string): string | null {
   if (!server.ipv6_enabled) return null;
-  const [a, b, c, host] = v4.split('.').map(Number);
+  const [a, b, c, host] = v4.split(".").map(Number);
   // 10.66.0.x -> second hextet 0x0a42 (from 10 and 66), third hextet 0x0000 (from 0)
   const second = ((a & 0xff) << 8) | (b & 0xff);
   const third = c & 0xff;
-  const hex = (n: number, width = 4) => n.toString(16).padStart(width, '0');
+  const hex = (n: number, width = 4) => n.toString(16).padStart(width, "0");
   return `fd00:${hex(second)}:${hex(third)}::${host.toString(16)}/128`;
 }
 
@@ -110,14 +110,20 @@ export function issuePeer(db: Db, input: IssuePeerInput): IssuedPeer {
   const { server, deviceId, publicKey } = input;
   const now = input.now ?? Math.floor(Date.now() / 1000);
 
-  const device = db.prepare('SELECT id, revoked_at FROM devices WHERE id = ?').get(deviceId) as unknown as
+  const device = db
+    .prepare("SELECT id, revoked_at FROM devices WHERE id = ?")
+    .get(deviceId) as unknown as
     | { id: string; revoked_at: string | null }
     | undefined;
-  if (!device) throw new PeerError('unknown device', 401, 'device_not_registered');
-  if (device.revoked_at) throw new PeerError('device revoked', 403, 'device_revoked');
+  if (!device)
+    throw new PeerError("unknown device", 401, "device_not_registered");
+  if (device.revoked_at)
+    throw new PeerError("device revoked", 403, "device_revoked");
 
-  if (server.revoked_at) throw new PeerError('server revoked', 410, 'server_revoked');
-  if (server.status === 'maintenance') throw new PeerError('server in maintenance', 409, 'server_maintenance');
+  if (server.revoked_at)
+    throw new PeerError("server revoked", 410, "server_revoked");
+  if (server.status === "maintenance")
+    throw new PeerError("server in maintenance", 409, "server_maintenance");
 
   // Reuse an existing live lease for the same key (idempotent reconnect).
   const existing = db
@@ -136,7 +142,7 @@ export function issuePeer(db: Db, input: IssuePeerInput): IssuedPeer {
         expiresAt: existing.expires_at,
       };
     }
-    releasePeer(db, existing.config_id, 'expired');
+    releasePeer(db, existing.config_id, "expired");
   }
 
   const liveForDevice = db
@@ -145,7 +151,11 @@ export function issuePeer(db: Db, input: IssuePeerInput): IssuedPeer {
     )
     .get(deviceId, now) as { n: number };
   if (liveForDevice.n >= MAX_PEERS_PER_DEVICE) {
-    throw new PeerError('too many active peers for this device', 429, 'peer_limit');
+    throw new PeerError(
+      "too many active peers for this device",
+      429,
+      "peer_limit",
+    );
   }
 
   const active = db
@@ -154,11 +164,11 @@ export function issuePeer(db: Db, input: IssuePeerInput): IssuedPeer {
     )
     .get(server.id, now) as { n: number };
   if (active.n >= server.capacity) {
-    throw new PeerError('server at capacity', 503, 'server_full');
+    throw new PeerError("server at capacity", 503, "server_full");
   }
 
   const address = allocateAddress(db, server);
-  const configId = newId('cfg', 12);
+  const configId = newId("cfg", 12);
 
   // 32-byte preshared key in canonical WireGuard base64 — defence in depth against a future
   // quantum attacker who records traffic today. Returned to the device; the agent gets it too.
@@ -169,9 +179,25 @@ export function issuePeer(db: Db, input: IssuePeerInput): IssuedPeer {
     `INSERT INTO peers (config_id, server_id, device_id, public_key, assigned_address, assigned_v6,
        preshared_key, issued_at, expires_at)
      VALUES (?,?,?,?,?,?,?,?,?)`,
-  ).run(configId, server.id, deviceId, publicKey, address, v6, presharedKey, now, now + LEASE_SECONDS);
+  ).run(
+    configId,
+    server.id,
+    deviceId,
+    publicKey,
+    address,
+    v6,
+    presharedKey,
+    now,
+    now + LEASE_SECONDS,
+  );
 
-  audit(db, `device:${deviceId}`, 'peer.issue', configId, `${server.id} ${address}`);
+  audit(
+    db,
+    `device:${deviceId}`,
+    "peer.issue",
+    configId,
+    `${server.id} ${address}`,
+  );
 
   return {
     configId,
@@ -183,7 +209,11 @@ export function issuePeer(db: Db, input: IssuePeerInput): IssuedPeer {
   };
 }
 
-export function releasePeer(db: Db, configId: string, reason = 'released'): boolean {
+export function releasePeer(
+  db: Db,
+  configId: string,
+  reason = "released",
+): boolean {
   const res = db
     .prepare(
       `UPDATE peers SET released_at = datetime('now')
@@ -191,14 +221,16 @@ export function releasePeer(db: Db, configId: string, reason = 'released'): bool
     )
     .run(configId);
   if (Number(res.changes) > 0) {
-    audit(db, 'system', 'peer.release', configId, reason);
+    audit(db, "system", "peer.release", configId, reason);
     return true;
   }
   return false;
 }
 
 export function getPeer(db: Db, configId: string): PeerRow | undefined {
-  return db.prepare('SELECT * FROM peers WHERE config_id = ?').get(configId) as unknown as PeerRow | undefined;
+  return db
+    .prepare("SELECT * FROM peers WHERE config_id = ?")
+    .get(configId) as unknown as PeerRow | undefined;
 }
 
 export function activePeers(db: Db, serverId: string): PeerRow[] {
@@ -210,9 +242,14 @@ export function activePeers(db: Db, serverId: string): PeerRow[] {
 }
 
 /** Expire leases and reclaim addresses. Called on a timer and before allocation. */
-export function expireLeases(db: Db, now = Math.floor(Date.now() / 1000)): number {
+export function expireLeases(
+  db: Db,
+  now = Math.floor(Date.now() / 1000),
+): number {
   const res = db
-    .prepare(`UPDATE peers SET released_at = datetime('now') WHERE released_at IS NULL AND revoked_at IS NULL AND expires_at <= ?`)
+    .prepare(
+      `UPDATE peers SET released_at = datetime('now') WHERE released_at IS NULL AND revoked_at IS NULL AND expires_at <= ?`,
+    )
     .run(now);
   return Number(res.changes);
 }

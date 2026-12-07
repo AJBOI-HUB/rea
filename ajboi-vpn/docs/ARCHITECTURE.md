@@ -20,11 +20,11 @@
 
 Three independently deployable pieces:
 
-| Component | Language | Runs on | Responsibility |
-| --- | --- | --- | --- |
-| Android app | Kotlin + Compose | User device | Tunnel lifecycle, UI, local key generation |
-| Control plane | TypeScript (Fastify) | Operator host | Directory, leases, admin API, dashboard |
-| Exit-node agent | JavaScript (Node) | Each VPN server | Adds/removes WireGuard peers, reports health |
+| Component       | Language             | Runs on         | Responsibility                               |
+| --------------- | -------------------- | --------------- | -------------------------------------------- |
+| Android app     | Kotlin + Compose     | User device     | Tunnel lifecycle, UI, local key generation   |
+| Control plane   | TypeScript (Fastify) | Operator host   | Directory, leases, admin API, dashboard      |
+| Exit-node agent | JavaScript (Node)    | Each VPN server | Adds/removes WireGuard peers, reports health |
 
 ## Why the client owns its private key
 
@@ -60,7 +60,7 @@ Disconnected → Preparing → Handshaking → Connected
 
 1. `GoBackend.getStatistics(tunnel)` reports a peer handshake less than 180 s old **and**
    non-zero traffic counters; otherwise the service throws away the tunnel after 25 s.
-2. A public-IP echo request made *through the tunnel* returns an address, compared with the
+2. A public-IP echo request made _through the tunnel_ returns an address, compared with the
    pre-tunnel address. If the echo fails the UI shows "Connected — verifying exit IP", never
    a fabricated IP.
 
@@ -74,6 +74,7 @@ reconnect policy. Network handovers (Wi-Fi ↔ cellular) are detected via
 Full DDL: [`../backend/src/db.ts`](../backend/src/db.ts).
 
 Notable constraints:
+
 - A partial unique index allows an address to be reused after a lease is released.
 - `peers.device_id` / `peers.server_id` are foreign keys, so a peer cannot exist for a
   device that was never registered.
@@ -89,13 +90,13 @@ Notable constraints:
 
 ## Failure behaviour
 
-| Failure | Behaviour |
-| --- | --- |
-| Control plane down | Directory falls back to last good state; connect fails with an explicit error |
-| Agent down | Peer issuance returns 502 and the lease is rolled back |
-| Exit node dies mid-session | Handshake goes stale → reconnect with backoff → new peer on the next best server |
-| User revokes VPN permission | `onRevoke` tears the tunnel down and releases the peer |
-| Device revoked by operator | Peer requests return 403; existing peers are revoked |
+| Failure                     | Behaviour                                                                        |
+| --------------------------- | -------------------------------------------------------------------------------- |
+| Control plane down          | Directory falls back to last good state; connect fails with an explicit error    |
+| Agent down                  | Peer issuance returns 502 and the lease is rolled back                           |
+| Exit node dies mid-session  | Handshake goes stale → reconnect with backoff → new peer on the next best server |
+| User revokes VPN permission | `onRevoke` tears the tunnel down and releases the peer                           |
+| Device revoked by operator  | Peer requests return 403; existing peers are revoked                             |
 
 ## Deliberate non-goals
 
