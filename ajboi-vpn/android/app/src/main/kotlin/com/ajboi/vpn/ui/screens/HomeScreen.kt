@@ -188,7 +188,14 @@ fun HomeScreen(
         SectionCard {
             SectionTitle("Tunnel")
             InfoRowSafe(if (connected) "WireGuard · ChaCha20-Poly1305" else "WireGuard · idle")
-            InfoRowSafe(if ((state as? VpnState.Connected)?.ipv6LeakSafe == true) "IPv6 handled inside tunnel" else "IPv6 not active")
+            val v6Carried = (state as? VpnState.Connected)?.ipv6LeakSafe == true
+            InfoRowSafe(
+                when {
+                    v6Carried -> "IPv6 routed through tunnel (::/0)"
+                    connected -> "IPv4-only tunnel · this server has no IPv6 block"
+                    else -> "IPv6 · idle"
+                },
+            )
         }
     }
 }

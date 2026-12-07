@@ -59,9 +59,13 @@ Automated tests assert that:
 - Foreground service type `specialUse` (Android 14+) with an explicit subtype declaration.
 - `allowBackup=false` and data-extraction rules exclude profiles and preferences from cloud
   backup and device transfer — a restored backup must not resurrect a stale peer identity.
-- The WireGuard interface is built with `::/0` in `AllowedIPs`, so IPv6 does not fall back to
-  the carrier path and leak. The userspace backend additionally blocks families it does not
-  route.
+- IPv6 handling is dual-stack only where the exit really is dual-stack. When a server has
+  `ipv6_enabled` set, the control plane allocates the peer a `/128` ULA and returns
+  `AllowedIPs = 0.0.0.0/0, ::/0`; v6 then goes through the tunnel instead of the carrier path.
+  When it does not, the client routes `0.0.0.0/0` only and the Home screen says
+  "IPv4-only tunnel" instead of claiming leak protection it does not have. The flag is derived
+  from the issued profile (`VpnState.ipv6CarriedInTunnel`, unit-tested), never hardcoded, and
+  the client does not invent `::/0` for a server that did not offer it.
 - No `WRITE_EXTERNAL_STORAGE`, no contacts/location/SMS permissions. Permission list is
   limited to INTERNET, ACCESS_NETWORK_STATE, FOREGROUND_SERVICE(+SPECIAL_USE),
   POST_NOTIFICATIONS, RECEIVE_BOOT_COMPLETED.

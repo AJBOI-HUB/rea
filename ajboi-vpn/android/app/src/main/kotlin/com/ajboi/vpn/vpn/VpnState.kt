@@ -36,6 +36,16 @@ sealed interface VpnState {
 
     /** Terminal error with an actionable message. */
     data class Failed(val message: String, val retryable: Boolean = true) : VpnState
+
+    companion object {
+        /**
+         * A dual-stack claim has to be earned: the peer needs a v6 address of its own and the
+         * tunnel has to route ::/0. Reporting "IPv6 handled" when only 0.0.0.0/0 is routed would
+         * tell the user the opposite of the truth about leak safety.
+         */
+        fun ipv6CarriedInTunnel(profile: com.ajboi.vpn.data.WireGuardProfile): Boolean =
+            profile.interfaceAddressV6 != null && profile.allowedIps.any { it == "::/0" }
+    }
 }
 
 data class VpnMetrics(

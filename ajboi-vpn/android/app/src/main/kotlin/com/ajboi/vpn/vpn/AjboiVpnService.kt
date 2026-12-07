@@ -182,8 +182,14 @@ class AjboiVpnService : VpnService() {
 
     /* ------------------------------ connect flow ------------------------------ */
 
-    /** A failure the retry loop must not retry (e.g. missing VPN consent). */
-    private class TerminalConnectException(message: String) : Exception(message)
+    /**
+     * A failure that retrying cannot fix: no VPN consent, an empty directory, a rejected
+     * device token, or a malformed server response. Retrying those just spins the notification.
+     */
+    private class TerminalConnectException(
+        message: String,
+        val retryable: Boolean = false,
+    ) : Exception(message)
 
     private suspend fun connectWithRetry() {
         val autoReconnect = app.container.settings.autoReconnect().first()
@@ -193,7 +199,7 @@ class AjboiVpnService : VpnService() {
             val failure = result.exceptionOrNull()
             val message = (failure as? ApiException)?.message ?: failure?.message ?: "Could not establish a tunnel"
             if (failure is TerminalConnectException) {
-                _state.value = VpnState.Failed(message, retryable = false)
+                _state.value = VpnState.Failed(message, retryable = failure.retryable)
                 stopForegroundIfPossible()
                 return
             }
@@ -215,17 +221,20 @@ class AjboiVpnService : VpnService() {
 
         if (VpnService.prepare(this) != null) {
             // VPN consent is a user action; a service cannot show the system dialog.
-            // Fail terminally so the retry loop does not spin.
+            // Fail terminally so the retry loop does not spin, and leave a state the UI can act
+            // on (it re-requests consent from the activity when it sees a retryable failure).
+            _state.value = VpnState.Failed(getString(R.string.error_vpn_permission_needed), retryable = true)
             userWantsVpn.set(false)
+            stopForegroundIfPossible()
             stopSelf()
-            throw TerminalConnectException(getString(R.string.error_vpn_permission_needed))
+            throw TerminalConnectException(getString(R.string.error_vpn_permission_needed), retryable = true)
         }
 
         if (app.container.directory.servers.value.isEmpty()) {
-            app.container.directory.refresh(probe = false)
+            runCatching { app.container.directory.refresh(probe = false) }
         }
         val server = app.container.directory.resolveSelected()
-            ?: throw IllegalStateException(getString(R.string.error_no_servers))
+            ?: throw TerminalConnectException(getString(R.string.error_no_servers))
 
         activeServerName = server.displayName
         activeServerId = server.dto.id
@@ -262,7 +271,8 @@ class AjboiVpnService : VpnService() {
             publicIp = ipEcho?.ip,
             originalIp = originalIp,
             exitIpVerified = exitVerified,
-            ipv6LeakSafe = true,
+            // True only when the tunnel actually carries ::/0 and owns a v6 address for this peer.
+            ipv6LeakSafe = VpnState.ipv6CarriedInTunnel(profile),
         )
         reconnectAttempt = 0
         startMonitor(t, server.displayName)
@@ -417,8 +427,12 @@ class AjboiVpnService : VpnService() {
             peerPublicKeyBase64 = response.peerPublicKey,
             presharedKeyBase64 = response.presharedKey,
             endpoint = response.endpoint,
-            allowedIps = response.allowedIps.ifEmpty { listOf("0.0.0.0/0", "::/0") },
-            dnsServers = response.dns.ifEmpty { listOf("10.66.0.1") },
+            // Never invent ::/0. A server that does not hand out an IPv6 address may not be able
+            // to route it, and silently claiming dual-stack would be a false leak-safety claim.
+            allowedIps = response.allowedIps.ifEmpty {
+                listOfNotNull("0.0.0.0/0", "::/0".takeIf { response.interfaceAddressV6 != null })
+            },
+            dnsServers = response.dns,
             mtu = response.mtu,
             persistentKeepalive = response.persistentKeepalive,
             issuedAtEpochSeconds = response.issuedAt,

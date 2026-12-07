@@ -1,22 +1,23 @@
 # AJBOI VPN release shrinking rules.
+#
+# The app keeps no reflection-driven model layer: JSON is parsed by hand in net/Json.kt and
+# preferences are plain SharedPreferences keys, so none of our own classes need an explicit
+# keep rule. What must survive R8 is the WireGuard tunnel library, which reaches its native
+# wg-go backend through JNI and is bound by the system from the manifest.
 
-# WireGuard tunnel library talks to its native wg-go backend through JNI and reflection-free
-# public API; keep the backend classes and native entry points.
 -keep class com.wireguard.android.backend.** { *; }
 -keep class com.wireguard.config.** { *; }
 -keep class com.wireguard.crypto.** { *; }
 -keepclassmembers class * implements com.wireguard.android.backend.Tunnel { *; }
 
-# kotlinx.serialization uses generated serializers.
--keepattributes *Annotation*, InnerClasses
--dontnote kotlinx.serialization.**
--keepclassmembers class com.ajboi.vpn.data.** {
-    *** Companion;
-    kotlinx.serialization.KSerializer serializer(...);
-}
--keepclasseswithmembers class com.ajboi.vpn.data.** {
-    kotlinx.serialization.KSerializer serializer(...);
-}
+# VpnService implementations are instantiated by the framework, never by name in our code.
+-keep class * extends android.net.VpnService { *; }
+-keep class * extends android.app.Service { *; }
+-keep class * extends android.content.BroadcastReceiver { *; }
 
-# Coroutines internals referenced from service callbacks.
+# Coroutines internals referenced from service coroutines.
 -dontwarn kotlinx.coroutines.**
+
+# Keep source-file and line information so a crash report is actionable without a mapping hunt.
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile

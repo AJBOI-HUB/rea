@@ -5,6 +5,7 @@ import com.ajboi.vpn.net.Json
 import com.ajboi.vpn.net.parseDirectory
 import com.ajboi.vpn.net.parsePeerConfig
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -196,6 +197,22 @@ class ProfileCodecTest {
                 .joinToString("\n")
             assertTrue("expected rejection when $key is missing", runCatching { WireGuardProfile.decode(damaged) }.isFailure)
         }
+    }
+
+    @Test
+    fun `dual stack is only claimed when the tunnel really carries the v6 default route`() {
+        val v4Only = profile.copy(interfaceAddressV6 = null, allowedIps = listOf("0.0.0.0/0"))
+        assertFalse(com.ajboi.vpn.vpn.VpnState.ipv6CarriedInTunnel(v4Only))
+
+        // A v6 address without ::/0 still does not route v6 traffic: not leak safe.
+        val halfRouted = profile.copy(allowedIps = listOf("0.0.0.0/0"))
+        assertFalse(com.ajboi.vpn.vpn.VpnState.ipv6CarriedInTunnel(halfRouted))
+
+        // Routing ::/0 without owning a v6 address is equally dishonest.
+        val noAddress = profile.copy(interfaceAddressV6 = null, allowedIps = listOf("0.0.0.0/0", "::/0"))
+        assertFalse(com.ajboi.vpn.vpn.VpnState.ipv6CarriedInTunnel(noAddress))
+
+        assertTrue(com.ajboi.vpn.vpn.VpnState.ipv6CarriedInTunnel(profile))
     }
 
     @Test
