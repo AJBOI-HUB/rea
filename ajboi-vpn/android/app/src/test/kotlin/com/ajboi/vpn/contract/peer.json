@@ -7,8 +7,13 @@
   "peerPublicKey": "13+VxOOzSjGzVlCbqZ66UlRVvQtT6+1SAjDrD0VARgU=",
   "presharedKey": "q83vEjRWeJA1Qq6cQ0m6n8kZzGcC0mYw2XjGf0oYh1I=",
   "endpoint": "contract-1.example.net:51820",
-  "allowedIps": ["0.0.0.0/0", "::/0"],
-  "dns": ["10.67.0.1"],
+  "allowedIps": [
+    "0.0.0.0/0",
+    "::/0"
+  ],
+  "dns": [
+    "10.67.0.1"
+  ],
   "mtu": 1380,
   "persistentKeepalive": 25,
   "issuedAt": 1767225600,

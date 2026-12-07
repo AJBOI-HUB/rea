@@ -16,7 +16,9 @@
       "capacity": 100,
       "peersActive": 0,
       "ipv6Enabled": true,
-      "dns": ["10.67.0.1"],
+      "dns": [
+        "10.67.0.1"
+      ],
       "mtu": 1380,
       "lastHealthAt": "2026-01-01T00:00:00.000Z"
     }
