@@ -102,10 +102,20 @@ class DiagnosticsRunner(
                     else -> "exit ${echo.ip} matches original — tunnel may not be routing"
                 },
             )
+            // Measured from the WireGuard userspace counters, not guessed from an IP string.
+            val handshake = com.ajboi.vpn.vpn.AjboiVpnService.metrics.value.latestHandshakeEpochMillis
+            val ageSeconds = if (handshake > 0) (System.currentTimeMillis() - handshake) / 1000 else -1
             checks += DiagnosticCheck(
                 "Handshake freshness",
-                if (app.container.ipChecker.isPlausibleIp(echo?.ip ?: "")) StatusKind.Good else StatusKind.Warn,
-                "last verified sample: ${echo?.source ?: "n/a"}",
+                when {
+                    ageSeconds < 0 -> StatusKind.Warn
+                    ageSeconds <= 180 -> StatusKind.Good
+                    else -> StatusKind.Bad
+                },
+                when {
+                    ageSeconds < 0 -> "no handshake reported by the backend yet"
+                    else -> "last handshake ${ageSeconds}s ago (stale above 180s reconnects)"
+                },
             )
         } else {
             checks += DiagnosticCheck(
@@ -115,11 +125,37 @@ class DiagnosticsRunner(
             )
         }
 
-        // 7. Secret hygiene self-check
+        // 7. At-rest profile really is sealed.
+        //    This reads the file the tunnel config is stored in and asserts the plaintext marker
+        //    "PrivateKey" does not appear in it — i.e. the blob on disk is ciphertext, not a
+        //    wg-quick file that happens to sit in a private directory.
+        val profileFile = java.io.File(context.noBackupFilesDir, "ajboi_profile.enc")
+        checks += when {
+            !profileFile.exists() -> DiagnosticCheck(
+                "At-rest profile",
+                StatusKind.Idle,
+                "no stored profile yet (it is written on first connect)",
+            )
+            else -> {
+                val bytes = runCatching { profileFile.readBytes() }.getOrNull()
+                val plaintext = bytes != null && String(bytes, Charsets.ISO_8859_1).contains("PrivateKey")
+                DiagnosticCheck(
+                    "At-rest profile",
+                    if (bytes == null || plaintext) StatusKind.Bad else StatusKind.Good,
+                    when {
+                        bytes == null -> "profile unreadable"
+                        plaintext -> "plaintext key material found on disk — this must not happen"
+                        else -> "${bytes.size} B sealed with Android Keystore AES-256-GCM"
+                    },
+                )
+            }
+        }
+
+        // 8. What this screen deliberately cannot check, stated so the list is not over-read.
         checks += DiagnosticCheck(
-            "Secret hygiene",
-            StatusKind.Good,
-            "profile sealed with Android Keystore AES-256-GCM · no key material in logs",
+            "Log contents",
+            StatusKind.Idle,
+            "logcat is not readable without a privileged build; verify with: adb logcat | grep -i privatekey",
         )
         checks
     }
