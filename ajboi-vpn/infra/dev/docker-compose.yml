@@ -12,7 +12,10 @@ name: ajboi-dev
 
 services:
   boringtun:
-    image: ghcr.io/cloudflare/boringtun:latest
+    # Cloudflare publishes BoringTun under more than one tag/registry over time. Override
+    # without editing this file if your preferred image differs:
+    #   BORINGTUN_IMAGE=docker.io/cloudflare/boringtun:latest ./scripts/dev-server.sh up
+    image: ${BORINGTUN_IMAGE:-ghcr.io/cloudflare/boringtun:latest}
     container_name: ajboi-boringtun
     restart: unless-stopped
     cap_add: [NET_ADMIN]

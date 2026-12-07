@@ -8,6 +8,9 @@ app can complete a genuine handshake without renting a server.
 - Docker with the compose plugin
 - `python3` (key generation uses the stdlib only; see `scripts/wgkeygen.py`)
 
+`./scripts/dev-server.sh keys` generates/prints the key pair and agent token without starting
+containers — useful if you only need the values to register a node by hand.
+
 ## Start
 
 ```bash

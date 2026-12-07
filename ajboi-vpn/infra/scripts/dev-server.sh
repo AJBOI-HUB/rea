@@ -5,7 +5,7 @@
 # config, and starts the exit node (boringtun + AJBOI agent) with docker compose.
 #
 #   ./scripts/dev-server.sh up     # generate keys + start
-#   ./scripts/dev-server.sh keys   # show public key + agent token
+#   ./scripts/dev-server.sh keys   # generate/show public key + agent token
 #   ./scripts/dev-server.sh down   # stop (keys are kept for reuse)
 #
 # Requires: docker with the compose plugin, python3.
@@ -40,6 +40,14 @@ ensure_keys() {
     python3 -c 'import secrets;print(secrets.token_urlsafe(36))' > "$state/agent_token.txt"
     chmod 600 "$state/agent_token.txt"
   fi
+}
+
+keys() {
+  need python3
+  ensure_keys
+  echo "  Server public key : $(cat "$state/server_public_key.txt")"
+  echo "  Agent token       : $(cat "$state/agent_token.txt")"
+  echo "  wg-quick config   : $state/wg0.conf"
 }
 
 up() {
@@ -83,9 +91,6 @@ INFO
 case "${1:-up}" in
   up) up ;;
   down) down ;;
-  keys)
-    echo "public: $(cat "$state/server_public_key.txt" 2>/dev/null || echo '<none>')"
-    echo "token:  $(cat "$state/agent_token.txt" 2>/dev/null || echo '<none>')"
-    ;;
+  keys) keys ;;
   *) echo "usage: $0 [up|keys|down]" >&2; exit 2 ;;
 esac
