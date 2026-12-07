@@ -134,7 +134,7 @@ Run them with the checklist in [`TEST_PLAN.md`](TEST_PLAN.md).
 
 ### How these get verified without this sandbox
 
-`ajboi-vpn/.github/workflows/backend.yml` runs, on every push:
+`ajboi-vpn/ci/backend.yml` runs, on every push:
 
 - the 41 control-plane tests, 5 agent tests and the live end-to-end script;
 - the RFC 7748 key-generation check;
