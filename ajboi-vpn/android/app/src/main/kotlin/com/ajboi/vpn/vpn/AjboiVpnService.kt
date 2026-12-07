@@ -101,7 +101,7 @@ class AjboiVpnService : VpnService() {
                         Log.i(TAG, "Underlying network changed; re-establishing tunnel")
                         reconnectInFlight.set(true)
                         _state.value = VpnState.Reconnecting(activeServerName ?: "Automatic", ++reconnectAttempt, getString(R.string.reason_network_switch))
-                        teardown(callBackend = true)
+                        teardownNow(callBackend = true)
                         runCatching { releaseCurrentPeer() }
                         connectWithRetry()
                         reconnectInFlight.set(false)
@@ -132,13 +132,15 @@ class AjboiVpnService : VpnService() {
         // The OS (or another VPN app / always-on policy) revoked our tunnel.
         Log.w(TAG, "VPN permission revoked by system")
         userWantsVpn.set(false)
-        scope.launch { teardown(callBackend = false) }
+        // Synchronous on purpose: the process is going away, so a coroutine launched here may
+        // never run and the tunnel would be left half-open.
+        teardownNow(callBackend = false)
         stopSelf()
     }
 
     override fun onDestroy() {
         userWantsVpn.set(false)
-        scope.launch { teardown(callBackend = true) }
+        teardownNow(callBackend = true)
         scope.cancel()
         super.onDestroy()
     }
@@ -162,7 +164,7 @@ class AjboiVpnService : VpnService() {
         connectJob?.cancel()
         monitorJob?.cancel()
         _state.value = VpnState.Disconnecting
-        teardown(callBackend = true)
+        teardownNow(callBackend = true)
         runCatching { releaseCurrentPeer() }
         stopForegroundIfPossible()
         stopSelf()
@@ -174,7 +176,7 @@ class AjboiVpnService : VpnService() {
         reconnectInFlight.set(true)
         monitorJob?.cancel()
         _state.value = VpnState.Reconnecting(activeServerName ?: "Automatic", ++reconnectAttempt, getString(R.string.reason_manual_reconnect))
-        teardown(callBackend = true)
+        teardownNow(callBackend = true)
         runCatching { releaseCurrentPeer() }
         connectWithRetry()
         reconnectInFlight.set(false)
@@ -257,7 +259,7 @@ class AjboiVpnService : VpnService() {
 
         val verified = awaitHandshake(t)
         if (!verified) {
-            teardown(callBackend = true)
+            teardownNow(callBackend = true)
             throw IllegalStateException(getString(R.string.error_handshake_timeout))
         }
 
@@ -314,7 +316,7 @@ class AjboiVpnService : VpnService() {
                 if (backend.getState(t) != Tunnel.State.UP || stale) {
                     reconnectInFlight.set(true)
                     _state.value = VpnState.Reconnecting(serverName, ++reconnectAttempt, getString(R.string.error_tunnel_dropped))
-                    teardown(callBackend = true)
+                    teardownNow(callBackend = true)
                     runCatching { releaseCurrentPeer() }
                     if (!app.container.settings.autoReconnect().first()) {
                         _state.value = VpnState.Failed(getString(R.string.error_tunnel_dropped), retryable = true)
@@ -333,7 +335,11 @@ class AjboiVpnService : VpnService() {
 
     /* ------------------------------- teardown -------------------------------- */
 
-    private suspend fun teardown(callBackend: Boolean) {
+    /**
+     * Bring the tunnel down without suspending, so lifecycle callbacks (which cannot await)
+     * still leave the backend in a consistent DOWN state.
+     */
+    private fun teardownNow(callBackend: Boolean) {
         monitorJob?.cancel()
         val t = tunnel
         tunnel = null
