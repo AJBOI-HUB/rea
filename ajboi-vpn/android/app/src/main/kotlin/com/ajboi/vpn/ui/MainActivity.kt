@@ -153,6 +153,9 @@ private fun AjboiRoot(
     val directoryError by vm.directoryError.collectAsStateWithLifecycle()
     val permissionNeeded by vm.vpnPermissionNeeded.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
+    // LocalContext.current is a @Composable read, so it is resolved once here and captured by
+    // the launch blocks below; reading it inside a coroutine lambda does not compile.
+    val context = LocalContext.current
 
     var tab by remember { mutableStateOf(Tab.HOME) }
     var showPrivacy by remember { mutableStateOf(false) }
@@ -193,7 +196,7 @@ private fun AjboiRoot(
                     onRun = {
                         diagRunning = true
                         scope.launch {
-                            checks = DiagnosticsRunner(LocalContext.current).run()
+                            checks = DiagnosticsRunner(context).run()
                             diagRunning = false
                         }
                     },
@@ -243,7 +246,7 @@ private fun AjboiRoot(
                         showDiagnostics = true
                         diagRunning = true
                         scope.launch {
-                            checks = DiagnosticsRunner(LocalContext.current).run()
+                            checks = DiagnosticsRunner(context).run()
                             diagRunning = false
                         }
                     },
