@@ -1,0 +1,26 @@
+{
+  "generatedAt": "2026-01-01T00:00:00.000Z",
+  "servers": [
+    {
+      "id": "srv_contract",
+      "name": "Contract Test Exit",
+      "country": "Nigeria",
+      "countryCode": "NG",
+      "city": "Lagos",
+      "hostname": "contract-1.example.net",
+      "port": 51820,
+      "publicKey": "13+VxOOzSjGzVlCbqZ66UlRVvQtT6+1SAjDrD0VARgU=",
+      "subnet": "10.67.0.0/24",
+      "status": "online",
+      "loadPercent": 0,
+      "capacity": 100,
+      "peersActive": 0,
+      "ipv6Enabled": true,
+      "dns": [
+        "10.67.0.1"
+      ],
+      "mtu": 1380,
+      "lastHealthAt": "2026-01-01T00:00:00.000Z"
+    }
+  ]
+}

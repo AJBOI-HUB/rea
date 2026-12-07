@@ -1,0 +1,313 @@
+name: ajboi-vpn
+
+# Builds and tests the AJBOI VPN app. Two independent jobs:
+#   backend — the control plane and the exit-node agent (Node + TS, no Android toolchain)
+#   android — the Kotlin app, producing a debug APK artifact
+#
+# The Android job is the only place in this environment that can compile the app: the
+# development sandbox has no Android SDK and cannot reach Maven Central or Google Maven, so
+# `docs/TEST_RESULTS.md` records the app as type-checked and unit-tested but not built. Green
+# here is what turns that into a real APK.
+
+on:
+  push:
+    branches: [main, "release/*", "arena/**"]
+    paths:
+      - ajboi-vpn/backend/**
+      - ajboi-vpn/infra/**
+      - ajboi-vpn/android/**
+      - .github/workflows/ajboi-vpn.yml
+  pull_request:
+    branches: [main, "release/*"]
+    paths:
+      - ajboi-vpn/backend/**
+      - ajboi-vpn/infra/**
+      - ajboi-vpn/android/**
+      - .github/workflows/ajboi-vpn.yml
+  workflow_dispatch:
+    inputs:
+      # Publishes the built APK as a git tag so it can be fetched from an environment that can
+      # reach github.com but *not* GitHub's artifact blob host. Leave empty for a normal run.
+      publish_apk_tag:
+        description: "Tag to publish the debug APK under (must start with 'apk-')"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ajboi-vpn-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Control plane and agent
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: ajboi-vpn/backend/package-lock.json
+
+      - name: Install
+        working-directory: ajboi-vpn/backend
+        run: npm ci
+
+      - name: Typecheck
+        working-directory: ajboi-vpn/backend
+        run: ./node_modules/.bin/tsc --noEmit
+
+      - name: Control-plane tests
+        working-directory: ajboi-vpn/backend
+        run: node --experimental-strip-types --test test/*.test.ts
+
+      - name: Exit-node agent tests
+        working-directory: ajboi-vpn/infra
+        run: node --test test/agent.test.mjs
+
+      - name: End-to-end (control plane + real agent over HTTP)
+        working-directory: ajboi-vpn/infra
+        run: node test/local-e2e.mjs
+
+      - name: Capture client contract fixtures from the live control plane
+        working-directory: ajboi-vpn/infra
+        run: |
+          node test/contract-capture.mjs
+          # Fixtures are pinned and committed. If this job produces a diff, the API changed
+          # shape without the Android client being updated: fail loudly instead of shipping a
+          # client that silently sees an empty server list.
+          if ! git diff --quiet -- ../android/app/src/test/kotlin/com/ajboi/vpn/contract/; then
+            echo "::error::contract fixtures changed — regenerate and commit them with the client change"
+            git --no-pager diff --stat -- ../android/app/src/test/kotlin/com/ajboi/vpn/contract/
+            exit 1
+          fi
+
+      - name: Key generation matches RFC 7748
+        working-directory: ajboi-vpn/infra
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import importlib.util
+
+          spec = importlib.util.spec_from_file_location("wgkeygen", "scripts/wgkeygen.py")
+          m = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(m)
+          priv = bytes.fromhex(
+              "77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a"
+          )
+          expected = bytes.fromhex(
+              "8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e6a"
+          )
+          got = m._x25519_base(int.from_bytes(m._clamp(priv), "little"))
+          assert got == expected, got.hex()
+          print("RFC 7748 vector OK")
+          PY
+
+  android:
+    name: Android app and debug APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    # Contents stay read-only for the workflow; only this job may write, and its one write step
+    # is gated on an explicit workflow_dispatch that names a tag.
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-java@8df1039502a15bceb9433410b1a100fbe190c53b # v4.5.0
+        with:
+          distribution: temurin
+          # AGP 8.7.3 requires JDK 17; the runner also ships JDK 21, so be explicit.
+          java-version: "17"
+
+      - uses: android-actions/setup-android@07976c6290703d34c16d382cb36445f98bb43b1f # v3.2.0
+        with:
+          packages: "platforms;android-35 build-tools;35.0.0 platform-tools"
+
+      # Caches the Gradle distribution and dependency metadata between runs, and fails fast if
+      # gradle-wrapper.properties is tampered with.
+      - uses: gradle/actions/setup-gradle@18f1c6724d5bcb313b5c5ef536430a31e5c5b455 # v4.4.0
+        with:
+          validate-wrappers: true
+
+      # The WireGuard tunnel library ships prebuilt native .so files for both ABIs; wiring the
+      # NDK/CMake in "just in case" added minutes to every run for nothing.
+      - name: Unit tests
+        working-directory: ajboi-vpn/android
+        shell: bash
+        run: |
+          set -o pipefail
+          # Tee so the tail can be turned into annotations below even when the task fails
+          # before any test report is written (a compile or resource-merge error).
+          set +e
+          ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace 2>&1 | tee "$RUNNER_TEMP/gradle.log"
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            # Compiler diagnostics (Kotlin `e:` lines, AAPT/Kotlin `error:`) and the causal chain.
+            # Annotations are visible on the check run without opening the raw log, which matters
+            # because "no test report was published" alone cannot distinguish a compile failure
+            # from a resource-merge failure or a dependency-resolution failure.
+            grep -E '^e: |^w: .*error|error:|BadConfig|FAILED|^Caused by:|^\* What went wrong|Execution failed' "$RUNNER_TEMP/gradle.log" \
+              | head -20 > "$RUNNER_TEMP/diag.txt" || true
+            if [ ! -s "$RUNNER_TEMP/diag.txt" ]; then
+              tail -20 "$RUNNER_TEMP/gradle.log" > "$RUNNER_TEMP/diag.txt"
+            fi
+            while IFS= read -r line; do
+              line=${line//'%'/'%25'}
+              line=${line//$'\r'/'%0D'}
+              line=${line//$'\n'/'%0A'}
+              echo "::error title=Gradle::$line"
+            done < "$RUNNER_TEMP/diag.txt"
+          fi
+          exit "$status"
+
+      # A unit-test task that discovers no test classes still succeeds, so a source-set change
+      # would leave this job green while asserting nothing. Count the JUnit XML and require the
+      # suite the repository actually has.
+      - name: Assert the unit tests actually ran
+        working-directory: ajboi-vpn/android
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          xml=(app/build/test-results/testDebugUnitTest/TEST-*.xml)
+          if [ ${#xml[@]} -eq 0 ]; then
+            echo "::error title=Unit tests::no JUnit XML results were produced"
+            exit 1
+          fi
+          total() { grep -ho "$1=\"[0-9]*\"" "${xml[@]}" | grep -o '[0-9]*' | awk '{s+=$1} END {print s+0}'; }
+          tests=$(total tests); failures=$(total failures); errors=$(total errors)
+          echo "classes=${#xml[@]} tests=$tests failures=$failures errors=$errors"
+          echo "::notice title=Unit tests::$tests tests in ${#xml[@]} classes, $failures failures, $errors errors"
+          if [ "$failures" -ne 0 ] || [ "$errors" -ne 0 ]; then
+            echo "::error title=Unit tests::$failures failures / $errors errors"
+            exit 1
+          fi
+          if [ "$tests" -lt 40 ]; then
+            echo "::error title=Unit tests::expected at least 40 tests, ran $tests"
+            exit 1
+          fi
+
+      - name: Publish test report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ajboi-vpn-unit-test-report
+          path: ajboi-vpn/android/app/build/reports/tests/testDebugUnitTest/
+          if-no-files-found: ignore
+
+      - name: Assemble debug APK
+        working-directory: ajboi-vpn/android
+        run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
+
+      - name: Lint
+        working-directory: ajboi-vpn/android
+        run: ./gradlew :app:lintDebug --no-daemon
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ajboi-vpn-debug-apk
+          path: ajboi-vpn/android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      # Proves the artifact is installable and correctly declared before anyone downloads it:
+      # package id, minSdk, the VpnService entry with BIND_VPN_SERVICE, and no debug-only
+      # cleartext permission in a release-shaped manifest.
+      - name: Inspect the APK manifest
+        working-directory: ajboi-vpn/android
+        shell: bash
+        run: |
+          set -euo pipefail
+          aapt2="$ANDROID_HOME/build-tools/35.0.0/aapt2"
+          apk=$(ls app/build/outputs/apk/debug/*.apk | head -1)
+          echo "artifact: $apk ($(du -h "$apk" | cut -f1))"
+
+          # badging: identity, SDK range, and that the app asks for network permission.
+          "$aapt2" dump badging "$apk" | tee "$RUNNER_TEMP/badging.txt" \
+            | grep -E "package: name='com\.ajboi\.vpn|sdkVersion|targetSdkVersion|uses-permission: name='android.permission.INTERNET'"
+
+          # Full manifest tree: the two things a VPN app cannot ship without.
+          "$aapt2" dump xmltree --file AndroidManifest.xml "$apk" > "$RUNNER_TEMP/manifest.txt"
+          grep -q 'com.ajboi.vpn.vpn.AjboiVpnService' "$RUNNER_TEMP/manifest.txt"
+          grep -q 'android.permission.BIND_VPN_SERVICE' "$RUNNER_TEMP/manifest.txt"
+          # The WireGuard userspace service must be declared, or the backend cannot bind.
+          grep -q 'com.wireguard.android.backend.GoBackend\$VpnService' "$RUNNER_TEMP/manifest.txt"
+
+          # allowBackup must stay false: a cloud backup must not resurrect a peer identity.
+          # aapt2 renders booleans as (type 0x12)0x0 / 0x1, and some versions quote them, so
+          # both spellings are rejected explicitly rather than assuming one format.
+          if grep -E 'android:allowBackup.*(="true"|0x1$)' "$RUNNER_TEMP/manifest.txt"; then
+            echo "::error::allowBackup must stay false for a VPN app"
+            exit 1
+          fi
+          grep -q 'android:allowBackup' "$RUNNER_TEMP/manifest.txt" \
+            || { echo "::error::allowBackup missing from the manifest"; exit 1; }
+
+          echo "APK manifest checks passed"
+
+      # ---------------------------------------------------------------------------------------
+      # Optional: publish the APK as a git tag.
+      #
+      # GitHub's artifact download is served from a blob host that some environments cannot
+      # reach, while github.com itself may be reachable. A tag carries the real APK bytes over
+      # the git protocol, so `git fetch origin tag <name>` from such an environment yields the
+      # installable file. Only runs on an explicit workflow_dispatch that names a tag.
+      # ---------------------------------------------------------------------------------------
+      - name: Publish the APK as a git tag
+        if: inputs.publish_apk_tag != ''
+        shell: bash
+        env:
+          TAG: ${{ inputs.publish_apk_tag }}
+          SHA: ${{ github.sha }}
+          # actions/checkout leaves the committer identity unset, and `git commit-tree` refuses
+          # to run without one (exit 128).
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+        run: |
+          set -euo pipefail
+          case "$TAG" in
+            apk-*) ;;
+            *) echo "::error title=APK tag::tag must start with 'apk-', got '$TAG'"; exit 1 ;;
+          esac
+
+          apk=$(ls ajboi-vpn/android/app/build/outputs/apk/debug/*.apk | head -1)
+          blob=$(git hash-object -w "$apk")
+          echo "apk=$apk blob=$blob"
+
+          # A minimal tree holding only the APK, so fetching the tag costs one object.
+          : > "$RUNNER_TEMP/.keep"
+          keep=$(git hash-object -w "$RUNNER_TEMP/.keep")
+          tree=$(printf '100644 blob %s\t%s\n100644 blob %s\t%s\n' \
+            "$blob" "ajboi-vpn-debug.apk" "$keep" ".keep" | git mktree)
+          commit=$(git commit-tree "$tree" -m "AJBOI VPN debug APK from $SHA")
+          git tag -f "$TAG" "$commit"
+          if ! git push --force origin "refs/tags/$TAG" 2>&1 | tee "$RUNNER_TEMP/push.log"; then
+            while IFS= read -r line; do
+              echo "::error title=APK tag push::${line//'%'/'%25'}"
+            done < "$RUNNER_TEMP/push.log"
+            exit 1
+          fi
+          echo "::notice title=APK tag::published $TAG -> $commit"
+
+      - name: Describe the APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk=$(ls ajboi-vpn/android/app/build/outputs/apk/debug/*.apk | head -1)
+          sig=$(apksigner verify --print-certs "$apk" 2>/dev/null | grep -i "SHA-256" | head -1 || true)
+          {
+            echo "### ajboi-vpn debug APK"
+            echo
+            echo "- file: \`$(basename "$apk")\`"
+            echo "- size: $(stat -c%s "$apk") bytes"
+            echo "- sha256: \`$(sha256sum "$apk" | cut -d' ' -f1)\`"
+            echo "- commit: \`$GITHUB_SHA\`"
+            echo "- signing: debug keystore${sig:+ — $sig}"
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,30 @@
+[Unit]
+Description=AJBOI VPN control plane
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ajboi
+Group=ajboi
+WorkingDirectory=/opt/ajboi/backend
+EnvironmentFile=/etc/ajboi/control-plane.env
+ExecStart=/usr/bin/node --experimental-strip-types src/server.ts
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/ajboi
+# Hardening: the control plane needs no capabilities and no device access.
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=multi-user.target

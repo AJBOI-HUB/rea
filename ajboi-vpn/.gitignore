@@ -1,0 +1,24 @@
+# Build artefacts and local state — never committed.
+**/build/
+**/.gradle/
+**/node_modules/
+**/dist/
+**/.kotlin/
+android/local.properties
+android/signing.properties
+*.jks
+*.keystore
+
+# Runtime state
+backend/data/
+*.db
+*.db-wal
+*.db-shm
+.env
+.env.local
+
+# Local dev exit node (contains a real server private key)
+infra/dev/state/
+infra/test/.e2e.db*
+__pycache__/
+infra/test/.e2e.db*

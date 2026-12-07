@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>AJBOI VPN · Operations</title>
+    <link rel="stylesheet" href="/admin/styles.css" />
+  </head>
+  <body>
+    <div id="login" class="login" hidden>
+      <form id="login-form" class="card login-card" autocomplete="on">
+        <div class="brand"><span class="mark">◈</span> AJBOI <b>VPN</b></div>
+        <p class="muted">Operator console. Authorised staff only.</p>
+        <label
+          >Email
+          <input id="email" type="email" required autocomplete="username"
+        /></label>
+        <label
+          >Password
+          <input
+            id="password"
+            type="password"
+            required
+            autocomplete="current-password"
+            minlength="12"
+        /></label>
+        <button type="submit" id="login-button">Sign in</button>
+        <p id="login-error" class="error" role="alert"></p>
+      </form>
+    </div>
+
+    <div id="app" hidden>
+      <header class="topbar">
+        <div class="brand">
+          <span class="mark">◈</span> AJBOI <b>VPN</b>
+          <span class="muted small">Operations</span>
+        </div>
+        <div class="who">
+          <span id="who"></span
+          ><button id="logout" class="ghost">Sign out</button>
+        </div>
+      </header>
+
+      <nav class="tabs" role="tablist">
+        <button data-tab="overview" class="tab active" role="tab">
+          Overview
+        </button>
+        <button data-tab="servers" class="tab" role="tab">Servers</button>
+        <button data-tab="devices" class="tab" role="tab">Devices</button>
+        <button data-tab="audit" class="tab" role="tab">Audit log</button>
+      </nav>
+
+      <main>
+        <section id="tab-overview" class="panel">
+          <div class="grid" id="stats"></div>
+          <div class="card">
+            <h2>Network health</h2>
+            <div id="health-list" class="list"></div>
+          </div>
+        </section>
+
+        <section id="tab-servers" class="panel" hidden>
+          <div class="card" id="server-form-card">
+            <h2>Register exit server</h2>
+            <p class="muted">
+              The server must already be running the AJBOI agent. The agent
+              token is shown once.
+            </p>
+            <form id="server-form" class="grid-form">
+              <label
+                >Server id
+                <input
+                  name="id"
+                  placeholder="srv_lagos1"
+                  required
+                  pattern="srv_[a-z0-9_-]+"
+              /></label>
+              <label
+                >Display name <input name="name" placeholder="Lagos 1" required
+              /></label>
+              <label
+                >Country <input name="country" placeholder="Nigeria" required
+              /></label>
+              <label
+                >Country code
+                <input
+                  name="countryCode"
+                  placeholder="NG"
+                  required
+                  maxlength="2"
+              /></label>
+              <label
+                >City <input name="city" placeholder="Lagos" required
+              /></label>
+              <label
+                >Hostname
+                <input
+                  name="hostname"
+                  placeholder="lag1.vpn.example.net"
+                  required
+              /></label>
+              <label
+                >UDP port
+                <input
+                  name="port"
+                  type="number"
+                  value="51820"
+                  min="1"
+                  max="65535"
+              /></label>
+              <label
+                >WireGuard public key
+                <input
+                  name="publicKey"
+                  placeholder="base64 from wg pubkey"
+                  required
+              /></label>
+              <label
+                >Tunnel subnet
+                <input name="subnet" placeholder="10.66.0.0/24" required
+              /></label>
+              <label
+                >DNS inside tunnel <input name="dns" placeholder="10.66.0.1"
+              /></label>
+              <label>MTU <input name="mtu" type="number" value="1380" /></label>
+              <label
+                >Peer capacity
+                <input name="capacity" type="number" value="250" min="1"
+              /></label>
+              <label
+                >Agent URL
+                <input
+                  name="agentUrl"
+                  placeholder="https://lag1.vpn.example.net:8788"
+                  required
+              /></label>
+              <label class="checkbox"
+                ><input name="ipv6Enabled" type="checkbox" /> IPv6 in
+                tunnel</label
+              >
+              <button type="submit">Register server</button>
+            </form>
+            <div id="token-out" class="token" hidden></div>
+          </div>
+          <div class="card">
+            <h2>Servers</h2>
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Server</th>
+                  <th>Location</th>
+                  <th>Status</th>
+                  <th>Peers</th>
+                  <th>Traffic</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="servers-body"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="tab-devices" class="panel" hidden>
+          <div class="card">
+            <h2>Devices</h2>
+            <p class="muted">
+              Anonymous installs. No user identifiers are stored.
+            </p>
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Device</th>
+                  <th>App</th>
+                  <th>First seen</th>
+                  <th>Last seen</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="devices-body"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="tab-audit" class="panel" hidden>
+          <div class="card">
+            <h2>Audit log</h2>
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>When</th>
+                  <th>Actor</th>
+                  <th>Action</th>
+                  <th>Target</th>
+                  <th>Detail</th>
+                </tr>
+              </thead>
+              <tbody id="audit-body"></tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+      <div id="toast" class="toast" role="status" hidden></div>
+    </div>
+    <script src="/admin/app.js" defer></script>
+  </body>
+</html>
