@@ -1,28 +1,42 @@
 # CI for ajboi-vpn
 
-`backend.yml` is a ready-to-use GitHub Actions workflow. It is **not** installed at the
-repository root because a monorepo should not gain a second, unrelated CI surface — and
-because GitHub only executes workflows from the root `.github/workflows/`, so a nested copy
-would silently never run.
+The workflow that actually runs lives at the repository root:
 
-## Use it standalone (recommended)
-
-`ajboi-vpn/` is self-contained. Move or clone it into its own repository, then:
-
-```bash
-mkdir -p .github/workflows
-cp ajboi-vpn/ci/backend.yml .github/workflows/ajboi-vpn.yml
+```
+.github/workflows/ajboi-vpn.yml
 ```
 
-The `backend` job needs only Node 22 and Python 3. The `android` job installs JDK 17, Android
-SDK 35, NDK 27 and CMake, runs `:app:testDebugUnitTest` and `:app:assembleDebug`, lints, and
-uploads the debug APK as an artifact — that job is the gate for acceptance criteria 1–2.
+GitHub only executes workflows from the root `.github/workflows/`, so that is the only place a
+real CI definition can live. An earlier draft sat in this directory as a ready-to-copy file; it
+has been removed so there is exactly one definition to keep correct.
 
-## Or run the same steps by hand
+## What runs
+
+Two independent jobs, triggered by changes under `ajboi-vpn/**` (and on manual dispatch):
+
+**backend** — Node 22 + Python 3 only:
+
+- `npm ci`, `tsc --noEmit`
+- the control-plane test suite and the exit-node agent tests
+- `infra/test/local-e2e.mjs` (real control plane + real agent over HTTP, no mocks)
+- `infra/test/contract-capture.mjs`, then **fails if the captured fixtures differ from what is
+  committed** — that catches an API shape change that the Android client has not been updated for
+- the RFC 7748 X25519 vector check for `infra/scripts/wgkeygen.py`
+
+**android** — JDK 17 + Android SDK 35:
+
+- `:app:testDebugUnitTest` (unit-test report uploaded even on failure)
+- `:app:assembleDebug`
+- `:app:lintDebug`
+- uploads `ajboi-vpn-debug-apk` as an artifact (30-day retention)
+- inspects the built APK with `aapt2` and fails unless the package id, SDK range, both
+  `VpnService` declarations, `BIND_VPN_SERVICE`, and `allowBackup=false` are all present
+
+## Running the same steps by hand
 
 ```bash
 # server side (no SDK needed)
-cd ajboi-vpn/backend && npm ci && npx tsc --noEmit
+cd ajboi-vpn/backend && npm ci && ./node_modules/.bin/tsc --noEmit
 node --experimental-strip-types --test test/*.test.ts
 cd ../infra && node --test test/agent.test.mjs && node test/local-e2e.mjs
 
@@ -30,9 +44,10 @@ cd ../infra && node --test test/agent.test.mjs && node test/local-e2e.mjs
 cd ../android && ./gradlew :app:testDebugUnitTest :app:assembleDebug :app:lintDebug
 ```
 
-## Opting into the monorepo
+## Why the android job matters
 
-If maintainers do want this running on the REA repository, add a root workflow whose only
-step delegates to the paths above (for example a job with
-`working-directory: ajboi-vpn/backend`). That is a maintainer decision, so this drop leaves the
-root `.github/` untouched.
+The development sandbox where this feature was written has no Android SDK and cannot reach
+Maven Central or Google Maven, so the app there is type-checked and unit-tested against stubbed
+platform signatures but never built. The `android` job is the first place the app is compiled
+against the real `com.wireguard.android:tunnel`, AndroidX and Compose artifacts, and its
+artifact is the installable APK.

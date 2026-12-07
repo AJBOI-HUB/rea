@@ -179,15 +179,22 @@ Run them with the checklist in [`TEST_PLAN.md`](TEST_PLAN.md).
 
 ### How these get verified without this sandbox
 
-`ajboi-vpn/ci/backend.yml` runs, on every push:
+The workflow at `.github/workflows/ajboi-vpn.yml` runs on every push that touches
+`ajboi-vpn/**`, and on manual dispatch:
 
-- the 41 control-plane tests, 5 agent tests and the live end-to-end script;
+- the control-plane tests, 5 agent tests and the live end-to-end script;
 - the RFC 7748 key-generation check;
-- the Android job: JDK 17 + SDK 35 + NDK 27 + CMake, `:app:testDebugUnitTest`,
-  `:app:assembleDebug`, `:app:lintDebug`, and uploads the produced debug APK as an artifact.
+- a contract guard: it recaptures the client fixtures from the live control plane and fails if
+  they differ from the committed ones, so an API change cannot silently break the client;
+- the Android job: JDK 17 + Android SDK 35, `:app:testDebugUnitTest`, `:app:assembleDebug`,
+  `:app:lintDebug`, an APK artifact upload, and an `aapt2` manifest inspection that fails unless
+  both `VpnService` declarations, `BIND_VPN_SERVICE` and `allowBackup=false` are present.
 
-The Android job is the gate for acceptance criteria 1-2. Criteria 3-14 need a physical device
-and a provisioned exit node; the workflow cannot assert them and does not pretend to.
+That workflow is written and validated (YAML parses, shell steps exercised against a stub SDK),
+but **it has not run yet**: GitHub Actions is not enabled on `AJBOI-HUB/rea`, which only a
+repository admin can change. The Android job is therefore the gate for acceptance criteria 1-2
+once it is switched on. Criteria 3-14 need a physical device and a provisioned exit node; the
+workflow cannot assert them and does not pretend to.
 
 ## Honest summary
 
