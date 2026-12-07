@@ -228,6 +228,7 @@ private fun AjboiRoot(
                 )
                 tab == Tab.SECURITY -> SecurityScreen(
                     settings = settings,
+                    vpnState = state,
                     onAutoConnect = vm::setAutoConnect,
                     onAutoReconnect = vm::setAutoReconnect,
                     onNetworkSwitching = vm::setNetworkSwitching,

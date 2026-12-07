@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import com.ajboi.vpn.BuildConfig
 import com.ajboi.vpn.ui.SettingsUiState
 import com.ajboi.vpn.ui.components.SectionCard
+import com.ajboi.vpn.vpn.VpnState
 import com.ajboi.vpn.ui.components.SectionTitle
 import com.ajboi.vpn.ui.theme.CyanConfirm
 import com.ajboi.vpn.ui.theme.ElectricBlue
@@ -55,6 +56,7 @@ private fun ToggleRow(
 @Composable
 fun SecurityScreen(
     settings: SettingsUiState,
+    vpnState: VpnState,
     onAutoConnect: (Boolean) -> Unit,
     onAutoReconnect: (Boolean) -> Unit,
     onNetworkSwitching: (Boolean) -> Unit,
@@ -108,7 +110,16 @@ fun SecurityScreen(
             Text("IPv6", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(4.dp))
             Text(
-                "The tunnel captures IPv6 as well as IPv4 (::/0 in AllowedIPs). Android would otherwise fall back to native IPv6 and leak around an IPv4-only tunnel.",
+                when (vpnState) {
+                    is VpnState.Connected ->
+                        if (vpnState.ipv6LeakSafe) {
+                            "This session routes IPv6 through the tunnel (::/0), so v6 cannot fall back to your carrier."
+                        } else {
+                            "This server issued no IPv6 address, so the tunnel is IPv4-only. There is no v6 capability to leak, and the app does not pretend otherwise."
+                        }
+                    else ->
+                        "Dual-stack servers route IPv6 through the tunnel (::/0) so v6 cannot bypass it. If the server you pick issues no IPv6 address, the tunnel is IPv4-only and the app says so."
+                },
                 style = MaterialTheme.typography.bodyMedium,
                 color = TextSecondary,
             )

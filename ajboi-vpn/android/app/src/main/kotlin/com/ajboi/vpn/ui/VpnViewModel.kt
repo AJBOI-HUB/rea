@@ -25,7 +25,6 @@ data class SettingsUiState(
     val autoReconnect: Boolean = true,
     val notifications: Boolean = true,
     val networkSwitching: Boolean = true,
-    val killSwitch: Boolean = false,
     val selectedServerId: String = SettingsStore.AUTO,
     val lastServerName: String = "",
 )
@@ -60,11 +59,10 @@ class VpnViewModel(app: Application) : AndroidViewModel(app) {
                 networkSwitching = switching,
             )
         },
-        container.settings.killSwitch(),
         container.settings.selectedServerId(),
         container.settings.lastServerName(),
-    ) { base, killSwitch, serverId, lastName ->
-        base.copy(killSwitch = killSwitch, selectedServerId = serverId, lastServerName = lastName)
+    ) { base, serverId, lastName ->
+        base.copy(selectedServerId = serverId, lastServerName = lastName)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
 
     private val _refreshing = MutableStateFlow(false)
@@ -130,7 +128,6 @@ class VpnViewModel(app: Application) : AndroidViewModel(app) {
     fun setAutoReconnect(value: Boolean) = launchSetting { container.settings.setAutoReconnect(value) }
     fun setNotifications(value: Boolean) = launchSetting { container.settings.setNotifications(value) }
     fun setNetworkSwitching(value: Boolean) = launchSetting { container.settings.setNetworkSwitching(value) }
-    fun setKillSwitch(value: Boolean) = launchSetting { container.settings.setKillSwitch(value) }
 
     private fun launchSetting(block: suspend () -> Unit) {
         viewModelScope.launch { block() }

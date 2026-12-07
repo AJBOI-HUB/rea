@@ -34,7 +34,6 @@ class SettingsStore(context: Context) {
         const val AUTO_RECONNECT = "auto_reconnect"
         const val NOTIFICATIONS = "notifications"
         const val NETWORK_SWITCHING = "network_switching"
-        const val KILL_SWITCH = "kill_switch"
         const val SERVER_ID = "server_id"               // "auto" or a server id
         const val LAST_SERVER_NAME = "last_server_name"
         const val REGISTERED_DEVICE = "registered_device"
@@ -50,8 +49,6 @@ class SettingsStore(context: Context) {
 
     fun networkSwitching(): Flow<Boolean> = pref(Keys.NETWORK_SWITCHING, true)
 
-    fun killSwitch(): Flow<Boolean> = pref(Keys.KILL_SWITCH, false)
-
     fun selectedServerId(): Flow<String> = pref(Keys.SERVER_ID, AUTO)
 
     fun lastServerName(): Flow<String> = pref(Keys.LAST_SERVER_NAME, "")
@@ -66,8 +63,6 @@ class SettingsStore(context: Context) {
 
     fun autoConnectNow(): Boolean = prefs.getBoolean(Keys.AUTO_CONNECT, false)
 
-    fun killSwitchNow(): Boolean = prefs.getBoolean(Keys.KILL_SWITCH, false)
-
     fun notificationsNow(): Boolean = prefs.getBoolean(Keys.NOTIFICATIONS, true)
 
     fun setTheme(value: String) = put { edit -> edit.putString(Keys.THEME, value) }
@@ -80,8 +75,6 @@ class SettingsStore(context: Context) {
 
     fun setNetworkSwitching(value: Boolean) =
         put { edit -> edit.putBoolean(Keys.NETWORK_SWITCHING, value) }
-
-    fun setKillSwitch(value: Boolean) = put { edit -> edit.putBoolean(Keys.KILL_SWITCH, value) }
 
     fun setSelectedServer(id: String, displayName: String = "") = put { edit ->
         edit.putString(Keys.SERVER_ID, id)
