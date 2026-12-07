@@ -264,6 +264,12 @@ jobs:
         env:
           TAG: ${{ inputs.publish_apk_tag }}
           SHA: ${{ github.sha }}
+          # actions/checkout leaves the committer identity unset, and `git commit-tree` refuses
+          # to run without one (exit 128).
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
         run: |
           set -euo pipefail
           case "$TAG" in
@@ -282,7 +288,12 @@ jobs:
             "$blob" "ajboi-vpn-debug.apk" "$keep" ".keep" | git mktree)
           commit=$(git commit-tree "$tree" -m "AJBOI VPN debug APK from $SHA")
           git tag -f "$TAG" "$commit"
-          git push --force origin "refs/tags/$TAG"
+          if ! git push --force origin "refs/tags/$TAG" 2>&1 | tee "$RUNNER_TEMP/push.log"; then
+            while IFS= read -r line; do
+              echo "::error title=APK tag push::${line//'%'/'%25'}"
+            done < "$RUNNER_TEMP/push.log"
+            exit 1
+          fi
           echo "::notice title=APK tag::published $TAG -> $commit"
 
       - name: Describe the APK
