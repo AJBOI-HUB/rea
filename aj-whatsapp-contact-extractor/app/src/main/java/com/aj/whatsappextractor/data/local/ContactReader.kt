@@ -1,7 +1,6 @@
 package com.aj.whatsappextractor.data.local
 
 import android.content.ContentResolver
-import android.database.DatabaseUtils
 import android.provider.ContactsContract
 import com.aj.whatsappextractor.domain.model.DeviceContact
 import com.aj.whatsappextractor.domain.model.PhoneEntry
@@ -20,16 +19,15 @@ class ContactReader(
 ) {
 
     fun read(onProgress: (scanned: Int, total: Int) -> Unit): List<DeviceContact> {
-        val total = countContacts()
-        val map = LinkedHashMap<Long, Pair<String?, MutableList<PhoneEntry>>>()
-        var scanned = 0
-        val seen = HashSet<Long>()
-
         val projection = arrayOf(
             ContactsContract.CommonDataKinds.Phone.CONTACT_ID,
             ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
             ContactsContract.CommonDataKinds.Phone.NUMBER
         )
+
+        val map = LinkedHashMap<Long, Pair<String?, MutableList<PhoneEntry>>>()
+        var scanned = 0
+        var total = 0
 
         resolver.query(
             ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
@@ -38,6 +36,7 @@ class ContactReader(
             null,
             "${ContactsContract.CommonDataKinds.Phone.CONTACT_ID} ASC"
         )?.use { cursor ->
+            total = cursor.count
             val idIdx = cursor.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Phone.CONTACT_ID)
             val nameIdx = cursor.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME)
             val numIdx = cursor.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Phone.NUMBER)
@@ -55,26 +54,12 @@ class ContactReader(
                     existing.second.add(entry)
                 }
 
-                if (seen.add(id)) {
-                    scanned++
-                    onProgress(scanned, total)
-                }
+                scanned++
+                if (scanned % 50 == 0) onProgress(scanned, total)
             }
         }
 
         onProgress(scanned, total)
         return map.map { (id, pair) -> DeviceContact(id, pair.first, pair.second) }
-    }
-
-    private fun countContacts(): Int {
-        return try {
-            DatabaseUtils.queryNumEntries(
-                resolver,
-                ContactsContract.Contacts.CONTENT_URI,
-                "${ContactsContract.Contacts.IN_VISIBLE_GROUP} = 1"
-            ).toInt()
-        } catch (_: Exception) {
-            0
-        }
     }
 }
