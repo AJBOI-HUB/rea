@@ -12,6 +12,8 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write   # needed to publish the release
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -44,12 +46,27 @@ jobs:
         working-directory: aj-whatsapp-contact-extractor
         run: gradle assembleDebug --no-daemon
 
-      - name: Upload Debug APK
+      - name: Rename APK to deliverable name
+        run: cp aj-whatsapp-contact-extractor/app/build/outputs/apk/debug/app-debug.apk aj-whatsapp-contact-extractor.apk
+
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: aj-whatsapp-contact-extractor-debug-apk
-          path: aj-whatsapp-contact-extractor/app/build/outputs/apk/debug/*.apk
+          name: aj-whatsapp-contact-extractor-apk
+          path: aj-whatsapp-contact-extractor.apk
           if-no-files-found: error
+
+      - name: Publish GitHub Release with APK
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG=aj-whatsapp-v1.0.0
+          gh release delete "$TAG" -y || true
+          git push --delete origin "$TAG" || true
+          gh release create "$TAG" \
+            --title "AJ WhatsApp Contact Extractor v1.0.0" \
+            --notes "Installable debug APK (signed with the debug key). Built via GitHub Actions. Open it on an Android 15/16 device and grant Contacts permission." \
+            aj-whatsapp-contact-extractor.apk
 
       - name: Upload Test Report
         if: always()
