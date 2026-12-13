@@ -1,0 +1,14 @@
+{
+  "total_scanned": 5,
+  "confirmed": 2,
+  "unverified": 2,
+  "duplicates_removed": 1,
+  "confirmed_phones": [
+    "+14155552671",
+    "+2348012345678"
+  ],
+  "unverified_names": [
+    "Bob",
+    "Eve"
+  ]
+}
