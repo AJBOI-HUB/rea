@@ -1,0 +1,3 @@
+<resources><style name="AJ" parent="android:style/Theme.Material.NoActionBar">
+<item name="android:fontFamily">sans</item><item name="android:windowBackground">#060C19</item><item name="android:colorAccent">#45DEFF</item><item name="android:statusBarColor">#060C19</item><item name="android:navigationBarColor">#060C19</item>
+</style></resources>

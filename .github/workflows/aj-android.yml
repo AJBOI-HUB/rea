@@ -1,0 +1,40 @@
+name: AJ Android
+on:
+  workflow_dispatch:
+  push:
+    paths: ['aj/**', '.github/workflows/aj-android.yml']
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Compile and check
+        working-directory: aj
+        run: |
+          sdkmanager 'platforms;android-36' 'build-tools;35.0.0'
+          gradle :app:assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk AJ_INTERNET_INTELLIGENCE.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose AJ_INTERNET_INTELLIGENCE.apk
+          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c 4 AJ_INTERNET_INTELLIGENCE.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AJ_INTERNET_INTELLIGENCE
+          path: aj/AJ_INTERNET_INTELLIGENCE.apk
+      - name: Enable emulator acceleration
+        run: sudo chmod 666 /dev/kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          arch: x86_64
+          script: bash aj/tests/smoke.sh
