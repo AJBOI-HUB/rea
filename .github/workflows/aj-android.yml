@@ -26,6 +26,7 @@ jobs:
           bash tests/run.sh
           gradle :app:assembleDebug
           cp app/build/outputs/apk/debug/app-debug.apk AJ_INTERNET_INTELLIGENCE.apk
+          python3 tests/package_check.py AJ_INTERNET_INTELLIGENCE.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose AJ_INTERNET_INTELLIGENCE.apk
           "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c 4 AJ_INTERNET_INTELLIGENCE.apk
       - uses: actions/upload-artifact@v4
