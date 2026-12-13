@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Premium dark palette -->
+    <color name="bg">#0B0F14</color>
+    <color name="surface">#121821</color>
+    <color name="surface_2">#18202B</color>
+    <color name="accent">#25D366</color>
+    <color name="accent_dark">#1EBE5D</color>
+    <color name="text_primary">#E6EDF3</color>
+    <color name="text_secondary">#8B98A5</color>
+    <color name="danger">#F85149</color>
+    <color name="warn">#D29922</color>
+</resources>
