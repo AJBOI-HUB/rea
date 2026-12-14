@@ -3,10 +3,11 @@ name: Deploy Orbit calculator to Cloudflare Workers
 on:
   push:
     branches:
-      - arena/f700aea0-rea
+      - main
     paths:
       - scientific-calculator/**
       - .github/workflows/orbit-cloudflare.yml
+  workflow_dispatch:
 
 permissions:
   contents: read
