@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101114">
+  <meta name="description" content="A precise, private scientific calculator that works offline.">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+  <title>Orbit — Scientific Calculator</title>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="Orbit calculator home"><span class="brand-mark">◉</span><span>orbit<span class="brand-dot">.</span></span></a>
+      <div class="top-actions">
+        <button class="icon-button" id="installBtn" hidden title="Install app" aria-label="Install app">⇩</button>
+        <button class="icon-button" id="historyToggle" title="Toggle history" aria-label="Toggle history">◷</button>
+        <button class="icon-button" id="settingsToggle" title="Settings" aria-label="Settings">⚙</button>
+      </div>
+    </header>
+    <div class="workspace">
+      <section class="calculator" aria-label="Scientific calculator">
+        <div class="display-card">
+          <div class="display-meta"><span class="mode-pill"><i></i><span id="angleMode">DEG</span></span><span class="display-note" id="statusNote">Ready when you are</span></div>
+          <div class="expression-wrap"><input id="expression" aria-label="Expression" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="0" inputmode="text"><button class="clear-input" id="clearInput" aria-label="Clear expression">×</button></div>
+          <div class="preview-row"><span class="preview-label" id="previewLabel">LIVE PREVIEW</span><output id="result" aria-live="polite">0</output></div>
+          <div id="errorMessage" class="error-message" role="status"></div>
+        </div>
+        <div class="toolbar">
+          <div class="angle-switch" aria-label="Angle units"><button id="degBtn" class="selected">DEG</button><button id="radBtn">RAD</button></div>
+          <div class="toolbar-right"><button class="mini-button" id="precisionBtn" title="Change decimal precision">⌁ <span id="precisionValue">10</span></button><button class="mini-button" id="copyBtn" title="Copy result">▢ Copy</button></div>
+        </div>
+        <div class="keypad" id="keypad">
+          <button class="key function" data-insert="sin(" aria-label="Sine">sin</button><button class="key function" data-insert="cos(" aria-label="Cosine">cos</button><button class="key function" data-insert="tan(" aria-label="Tangent">tan</button><button class="key function" data-insert="asin(" aria-label="Inverse sine">sin⁻¹</button><button class="key function" data-insert="acos(" aria-label="Inverse cosine">cos⁻¹</button><button class="key function" data-insert="atan(" aria-label="Inverse tangent">tan⁻¹</button>
+          <button class="key function" data-insert="sinh(" aria-label="Hyperbolic sine">sinh</button><button class="key function" data-insert="cosh(" aria-label="Hyperbolic cosine">cosh</button><button class="key function" data-insert="tanh(" aria-label="Hyperbolic tangent">tanh</button><button class="key function" data-insert="ln(" aria-label="Natural logarithm">ln</button><button class="key function" data-insert="log(" aria-label="Logarithm base ten">log</button><button class="key function" data-insert="sqrt(" aria-label="Square root">√</button>
+          <button class="key function" data-insert="cbrt(" aria-label="Cube root">∛</button><button class="key function" data-insert="abs(" aria-label="Absolute value">abs</button><button class="key function" data-insert="!" aria-label="Factorial">x!</button><button class="key function" data-insert="^2" aria-label="Square">x²</button><button class="key function" data-insert="^" aria-label="Power">xʸ</button><button class="key function" data-insert="%" aria-label="Percent">%</button>
+          <button class="key memory" data-action="mc">MC</button><button class="key memory" data-action="mr">MR</button><button class="key memory" data-action="mplus">M+</button><button class="key memory" data-action="mminus">M−</button><button class="key memory" data-action="ans">ANS</button><button class="key memory" data-action="backspace" aria-label="Backspace">⌫</button>
+          <button class="key utility" data-insert="(" >(</button><button class="key utility" data-insert=")">)</button><button class="key utility" data-insert="π">π</button><button class="key utility" data-insert="e">e</button><button class="key utility" data-insert="mod">mod</button><button class="key utility" data-action="clear">AC</button>
+          <button class="key number" data-insert="7">7</button><button class="key number" data-insert="8">8</button><button class="key number" data-insert="9">9</button><button class="key operator" data-insert="÷">÷</button>
+          <button class="key number" data-insert="4">4</button><button class="key number" data-insert="5">5</button><button class="key number" data-insert="6">6</button><button class="key operator" data-insert="×">×</button>
+          <button class="key number" data-insert="1">1</button><button class="key number" data-insert="2">2</button><button class="key number" data-insert="3">3</button><button class="key operator" data-insert="−">−</button>
+          <button class="key number" data-insert="0">0</button><button class="key number" data-insert=".">.</button><button class="key utility" data-action="sign">±</button><button class="key operator" data-insert="+">+</button>
+          <button class="key equals" data-action="equals">=</button><button class="key utility" data-action="paste">Paste</button>
+        </div>
+        <footer class="calculator-footer"><span><span class="online-dot"></span> Private · calculations stay on this device</span><span class="keyboard-hint">Keyboard enabled</span></footer>
+      </section>
+      <aside class="history-panel" id="historyPanel">
+        <div class="panel-heading"><div><span class="eyebrow">YOUR WORKSPACE</span><h2>History</h2></div><button id="clearHistory" class="text-button">Clear</button></div>
+        <div id="historyList" class="history-list"></div>
+        <div id="emptyHistory" class="empty-history"><span class="empty-icon">↗</span><strong>No calculations yet</strong><span>Your recent work will appear here.</span></div>
+        <div class="history-footnote">Stored locally on this device</div>
+      </aside>
+    </div>
+    <div class="toast" id="toast" role="status"></div>
+    <dialog id="settingsDialog" class="settings-dialog">
+      <form method="dialog"><div class="dialog-head"><div><span class="eyebrow">PERSONALISE</span><h2>Settings</h2></div><button class="icon-button close-dialog" aria-label="Close settings">×</button></div>
+        <label class="setting-row"><span><strong>Significant digits</strong><small>Display rounding (calculations stay full precision)</small></span><select id="digitsSelect"><option value="6">6 digits</option><option value="10">10 digits</option><option value="12">12 digits</option><option value="15">15 digits</option></select></label>
+        <label class="setting-row"><span><strong>Angle unit</strong><small>Used by trigonometric functions</small></span><select id="angleSelect"><option value="deg">Degrees</option><option value="rad">Radians</option></select></label>
+        <div class="setting-row"><span><strong>Keyboard shortcuts</strong><small>Enter calculate · Esc clear · Backspace edit</small></span><span class="shortcut-key">⌨</span></div>
+        <p class="privacy-copy">Orbit works offline. Your expressions and history never leave this device.</p>
+      </form>
+    </dialog>
+  </main>
+  <script type="module" src="calculator.js"></script>
+</body>
+</html>
