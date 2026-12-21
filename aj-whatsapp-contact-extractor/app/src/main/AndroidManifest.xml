@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!--
+      PRIVACY NOTE:
+      This application intentionally does NOT declare INTERNET or ACCESS_NETWORK_STATE.
+      All contact scanning, WhatsApp detection, filtering and file export happen
+      entirely on the device. The app is structurally incapable of uploading
+      contacts or personal data to any server.
+    -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+
+    <application
+        android:name=".AjWhatsAppContactExtractorApp"
+        android:allowBackup="true"
+        android:icon="@drawable/ic_launcher"
+        android:roundIcon="@drawable/ic_launcher"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.AJ"
+        tools:targetApi="35">
+
+        <activity
+            android:name=".ui.MainActivity"
+            android:exported="true"
+            android:theme="@style/Theme.AJ">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".ui.ResultsActivity"
+            android:exported="false"
+            android:theme="@style/Theme.AJ" />
+
+        <activity
+            android:name=".ui.HistoryActivity"
+            android:exported="false"
+            android:theme="@style/Theme.AJ" />
+
+        <activity
+            android:name=".ui.SettingsActivity"
+            android:exported="false"
+            android:theme="@style/Theme.AJ" />
+
+        <activity
+            android:name=".ui.ManualVerifyActivity"
+            android:exported="false"
+            android:theme="@style/Theme.AJ" />
+
+    </application>
+
+</manifest>
