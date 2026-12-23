@@ -17,7 +17,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  contents: write
   pull-requests: write
 
 jobs:
@@ -142,3 +142,22 @@ jobs:
           name: aj-studio-apk
           path: aj-studio/android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
+
+      # Artifact downloads are not reachable from every environment, so also
+      # commit the APK to the branch. The [skip ci] marker keeps the workflow
+      # from re-triggering on its own commit.
+      - name: Publish APK to branch
+        if: github.event_name == 'pull_request' && github.actor != 'github-actions[bot]'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p ../releases
+          cp android/app/build/outputs/apk/release/*.apk ../releases/aj-studio-1.0.0.apk
+          ls -lh ../releases
+          cd ..
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add releases
+          git commit -m "ci: publish AJ STUDIO release APK [skip ci]"
+          git push origin "HEAD:${{ github.head_ref }}"
