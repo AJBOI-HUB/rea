@@ -45,21 +45,16 @@ jobs:
     steps:
       - working-directory: .
         run: |
-          t() { n=$1; shift; r=$(curl -s -m 25 -o /tmp/o -w '%{http_code} %{content_type} %{size_download}' "$@"); m="$m$n: $r $(head -c 150 /tmp/o | tr '\n' ' ')%0A"; }
+          t() { n=$1; shift; r=$(curl -s -m 25 -o /tmp/o -w '%{http_code} %{content_type} %{size_download}' "$@"); m="$m$n: $r $(head -c 40 /tmp/o | tr -cd 'a-zA-Z0-9<_: ')%0A"; }
           B='https://ccmixter.org/api/query?f=json&limit=3'
-          t plain "$B"
-          t accept -H 'Accept: application/json' "$B"
-          t ua -A 'AJStudio/1.0 (Android)' "$B"
-          t okhttp -A 'okhttp/4.12.0' -H 'Accept: application/json' "$B"
-          t node -A node -H 'Accept: application/json' "$B"
-          t browser -A 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/140 Mobile Safari/537.36' "$B"
-          t rank "$B&sort=rank"
-          t date "$B&sort=date"
-          t offset "$B&sort=date&offset=0"
-          t limit20 'https://ccmixter.org/api/query?f=json&limit=20&sort=date'
-          t search "$B&search=piano&search_type=all&sort=rank"
-          t tags "$B&tags=jazz,hip_hop&type=any&sort=rank"
-          t user "$B&user=texasradiofish"
+          U='https://ccmixter.org/api/query?f=json'
+          for l in 8 10 12 15 20 50; do t "date$l" "$U&limit=$l&sort=date"; t "rank$l" "$U&limit=$l&sort=rank"; done
+          for l in 8 10 15; do t "s$l" "$U&limit=$l&search=piano&search_type=all&sort=rank"; t "s2-$l" "$U&limit=$l&offset=$l&search=piano&search_type=all&sort=rank"; done
+          for l in 8 10 15; do t "g$l" "$U&limit=$l&tags=jazz&type=any&sort=rank"; done
+          t two "$U&limit=10&tags=hip_hop,rap&type=any&sort=rank"
+          t ed "$U&limit=10&tags=editorial_pick&type=any&sort=date"
+          t user "$U&limit=10&user=texasradiofish"
+          t count "$U&f=count&limit=10&tags=jazz"
           t file -r 0-99 'https://ccmixter.org/content/texasradiofish/texasradiofish_-_Snow_Date.mp3'
           echo "::notice title=probe::$m"
 
