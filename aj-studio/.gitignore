@@ -7,3 +7,6 @@ node_modules/
 *.jks
 .env
 .env.local
+/.cache/
+/out/
+/gradle.log

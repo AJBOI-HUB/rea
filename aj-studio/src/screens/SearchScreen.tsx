@@ -370,6 +370,20 @@ function Results({
       title="You're offline"
       body="Search needs the internet. Your downloads are in the Downloads tab."
     />
+  ) : failed ? (
+    <Message
+      icon="alert-circle-outline"
+      title="The search didn't finish"
+      body="A catalogue didn't answer, so there may be more to find."
+    />
+  ) : view === "songs" && releases.length > 0 ? (
+    <Message
+      icon="albums-outline"
+      title="No songs by that name"
+      body="Some albums match, though."
+      action="See albums"
+      onAction={() => setView("albums")}
+    />
   ) : (
     <Message
       icon="musical-notes-outline"

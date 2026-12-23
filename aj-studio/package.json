@@ -10,7 +10,8 @@
     "prebuild": "expo prebuild --platform android --clean",
     "typecheck": "tsc --noEmit",
     "test": "jest",
-    "test:live": "AJ_LIVE=1 jest --testPathPatterns live --runInBand",
+    "test:live": "AJ_LIVE=1 jest --testPathPattern tests/live --runInBand",
+    "test:native": "bash tests/native/run.sh",
     "bundle:check": "expo export --platform android --output-dir dist"
   },
   "engines": {

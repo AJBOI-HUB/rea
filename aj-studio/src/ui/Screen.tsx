@@ -11,10 +11,12 @@ import { colours, GUTTER } from "./theme";
 /** Frame for the five main sections. */
 export function TabScreen({
   title,
+  subtitle,
   action,
   children,
 }: {
   title: string;
+  subtitle?: string;
   action?: ReactNode;
   children: ReactNode;
 }) {
@@ -22,9 +24,12 @@ export function TabScreen({
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       <View style={styles.tabHeader}>
-        <Text variant="title" accessibilityRole="header" style={styles.flex}>
-          {title}
-        </Text>
+        <View style={styles.flex}>
+          <Text variant="title" accessibilityRole="header">
+            {title}
+          </Text>
+          {subtitle && <Text variant="detail">{subtitle}</Text>}
+        </View>
         {action}
       </View>
       <OfflineNote />

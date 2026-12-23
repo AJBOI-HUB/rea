@@ -115,12 +115,14 @@ export function PlaylistScreen({
                   icon="play"
                   onPress={() => void player.playTracks(tracks)}
                 />
-                <Button
-                  label="Save all"
-                  icon="arrow-down"
-                  tone="quiet"
-                  onPress={() => void downloadAll(tracks)}
-                />
+                {playlist.downloaded < playlist.count && (
+                  <Button
+                    label="Save all"
+                    icon="arrow-down"
+                    tone="quiet"
+                    onPress={() => void downloadAll(tracks)}
+                  />
+                )}
                 <Button
                   label={editing ? "Done" : "Edit"}
                   tone="quiet"

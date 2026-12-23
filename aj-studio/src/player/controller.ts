@@ -141,7 +141,7 @@ export class PlayerController {
   }
 
   toggle = () =>
-    this.state.wantsToPlay && this.state.isPlaying
+    this.state.isPlaying || (this.state.buffering && this.state.wantsToPlay)
       ? this.native.pause()
       : this.native.play();
   next = () => this.native.next();

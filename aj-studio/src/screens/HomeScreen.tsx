@@ -41,12 +41,6 @@ import { TabScreen } from "../ui/Screen";
 import { colours, fonts, GUTTER } from "../ui/theme";
 import { useLoad } from "../ui/useLoad";
 
-function greeting(): string {
-  const hour = new Date().getHours();
-  if (hour < 12) return "Good morning";
-  return hour < 18 ? "Good afternoon" : "Good evening";
-}
-
 export function HomeScreen() {
   const navigation = useNavigation();
   const recent = useLibrary((state) => state.recent);
@@ -65,7 +59,8 @@ export function HomeScreen() {
 
   return (
     <TabScreen
-      title={greeting()}
+      title="AJ Studio"
+      subtitle="Discover. Download. Listen. Anywhere."
       action={
         <IconButton
           icon="settings-outline"
