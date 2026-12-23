@@ -1,0 +1,277 @@
+"""Drives the installed app on an emulator with real catalogues and real files.
+
+Usage: python3 tests/device/run.py path/to/app.apk
+Needs a rootable emulator (google_apis image) and `pip install uiautomator2`.
+"""
+
+import re
+import subprocess
+import sys
+import time
+import traceback
+from pathlib import Path
+
+import uiautomator2
+
+PACKAGE = "com.ajstudio.music"
+MUSIC = f"/data/data/{PACKAGE}/files/music"
+SHOTS = Path("out/screenshots")
+
+
+def adb(*args, check=True):
+    result = subprocess.run(["adb", *args], capture_output=True, text=True, timeout=180)
+    if check and result.returncode:
+        raise AssertionError(f"adb {args}: {result.stdout}{result.stderr}")
+    return result.stdout
+
+
+def shell(command, check=False):
+    return adb("shell", command, check=check)
+
+
+def annotate(level, title, text):
+    text = text[-3500:].replace("%", "%25").replace("\r", "").replace("\n", "%0A")
+    print(f"::{level} title={title}::{text}", flush=True)
+
+
+def wait(what, ready, seconds=60):
+    until = time.time() + seconds
+    while time.time() < until:
+        value = ready()
+        if value:
+            return value
+        time.sleep(0.5)
+    raise AssertionError(f"timed out waiting for {what}")
+
+
+def view(name, seconds=30):
+    element = device(resourceId=name)
+    assert element.wait(timeout=seconds), f"{name} is not on screen"
+    return element
+
+
+def tap(name, seconds=30):
+    view(name, seconds).click()
+    time.sleep(0.8)
+
+
+def launch():
+    shell(f"am start -W -n {PACKAGE}/.MainActivity", check=True)
+    view("tab-Home", 60)
+
+
+def search(text, availability=None):
+    tap("tab-Search")
+    view("search-input").set_text(text)
+    device.press("enter")
+    if availability:
+        if not device(resourceId=f"availability-{availability}").exists:
+            tap("filters")
+        tap(f"availability-{availability}")
+
+
+def music_files():
+    names = shell(f"ls {MUSIC}").split()
+    return [name for name in names if re.search(r"\.(mp3|ogg|m4a|flac|wav|opus)$", name)]
+
+
+def network(on):
+    state = "enable" if on else "disable"
+    shell(f"svc wifi {state}")
+    shell(f"svc data {state}")
+    if on:
+        wait("the network", lambda: "1 received" in shell("ping -c 1 -W 2 8.8.8.8 || true") or
+             "VALIDATED" in shell("dumpsys connectivity | grep NetworkAgentInfo"), 90)
+    else:
+        time.sleep(4)
+
+
+def session():
+    dump = shell("dumpsys media_session")
+    match = re.search(rf"package={PACKAGE}.*?state=PlaybackState {{state=(\w+)", dump, re.S)
+    return match.group(1) if match else ""
+
+
+def sounding():
+    """True while Android itself reports this app's audio player as started."""
+    uid = re.search(r"(?:userId|uid)[=:](\d+)", shell(f"dumpsys package {PACKAGE}")).group(1)
+    return any(
+        f"u/pid:{uid}/" in line
+        for line in shell("dumpsys audio").splitlines()
+        if "state:started" in line
+    )
+
+
+def seconds_played():
+    minutes, seconds = view("position").get_text().split(":")
+    return int(minutes) * 60 + int(seconds)
+
+
+def app_starts():
+    launch()
+    for name in ["Discover", "Search", "Downloads", "Library", "Home"]:
+        tap(f"tab-{name}")
+    assert device(resourceId="tab-Home").exists
+
+
+def search_is_real():
+    search("piano")
+    view("track-row", 60)
+    return view("track-row").info["contentDescription"]
+
+
+def track_downloads():
+    tap("download-button")
+    view("downloaded-mark", 240)
+    files = wait("the file", music_files, 20)
+    path = f"{MUSIC}/{files[0]}"
+    size = int(shell(f"stat -c %s {path}"))
+    head = shell(f"od -An -tx1 -N3 {path}").split()
+    assert size > 50_000, size
+    assert head == ["49", "44", "33"] or head[0] == "ff", head
+    assert not [name for name in shell(f"ls {MUSIC}").split() if name.endswith(".part")]
+    return f"{files[0]}, {size} bytes"
+
+
+def preview_cannot_download():
+    search("dead", "preview")
+    if device(text="See albums").wait(timeout=60):
+        device(text="See albums").click()
+    else:
+        tap("view-albums")
+    view("release-row", 60).click()
+    view("track-row", 60)
+    assert not device(resourceId="download-button").exists
+    assert device(text="Preview").exists
+    before = len(music_files())
+    tap("track-menu")
+    assert not device(text="Download").exists
+    tap("menu-details")
+    device(text="Download").click()
+    time.sleep(2)
+    assert len(music_files()) == before
+    device.press("back")
+    device.press("back")
+    tap("availability-download")
+    tap("filters")
+
+
+def playlist_is_made():
+    tap("tab-Downloads")
+    tap("track-menu")
+    tap("menu-playlist")
+    tap("new-playlist")
+    view("playlist-name").set_text("Road trip")
+    tap("save-playlist")
+    tap("tab-Library")
+    assert device(text="Road trip").wait(timeout=10)
+
+
+def survives_restart_offline():
+    network(False)
+    shell(f"am force-stop {PACKAGE}")
+    launch()
+    tap("tab-Library")
+    assert device(text="Road trip").wait(timeout=10), "the playlist is gone"
+    tap("tab-Downloads")
+    view("downloaded-mark")
+
+
+def plays_offline():
+    tap("tab-Downloads")
+    tap("track-row")
+    wait("sound", lambda: session().startswith("PLAYING") and sounding(), 30)
+    tap("open-player")
+    before = seconds_played()
+    time.sleep(6)
+    after = seconds_played()
+    assert after >= before + 4, f"position went from {before} to {after}"
+    return f"position moved from {before}s to {after}s with no network"
+
+
+def plays_in_background():
+    before = seconds_played()
+    device.press("home")
+    time.sleep(8)
+    assert sounding(), "silent after leaving the app"
+    device.screen_off()
+    time.sleep(15)
+    assert sounding(), "silent with the screen off"
+    assert "MediaStyle" in shell("dumpsys notification --noredact"), "no media notification"
+    shell("cmd media_session dispatch pause")
+    wait("pause", lambda: session().startswith("PAUSED") and not sounding(), 10)
+    shell("cmd media_session dispatch play")
+    wait("play", lambda: session().startswith("PLAYING") and sounding(), 10)
+    device.screen_on()
+    device.unlock()
+    launch_again()
+    after = seconds_played()
+    assert after >= before + 18, f"position went from {before} to {after}"
+    shell("cmd media_session dispatch pause")
+    return f"position moved from {before}s to {after}s, media keys worked"
+
+
+def launch_again():
+    shell(f"am start -W -n {PACKAGE}/.MainActivity", check=True)
+    view("position")
+
+
+def failures_are_explained():
+    tap("close-player")
+    search("piano")
+    tap("download-button")
+    tap("tab-Downloads")
+    message = device(textMatches=".*(internet connection|connection was lost|too slow).*")
+    assert message.wait(timeout=90), "no error shown"
+    text = message.get_text()
+    before = len(music_files())
+    network(True)
+    wait("the retry to finish", lambda: len(music_files()) > before, 240)
+    return f"“{text}” then finished once online"
+
+
+STEPS = [
+    app_starts,
+    search_is_real,
+    track_downloads,
+    preview_cannot_download,
+    playlist_is_made,
+    survives_restart_offline,
+    plays_offline,
+    plays_in_background,
+    failures_are_explained,
+]
+
+
+def main():
+    global device
+    SHOTS.mkdir(parents=True, exist_ok=True)
+    adb("root")
+    adb("wait-for-device")
+    adb("install", "-r", sys.argv[1])
+    shell(f"pm grant {PACKAGE} android.permission.POST_NOTIFICATIONS")
+    shell("settings put secure immersive_mode_confirmations confirmed")
+    device = uiautomator2.connect()
+    device.settings["wait_timeout"] = 20
+    results = []
+    failed = False
+    for step in STEPS:
+        name = step.__name__.replace("_", " ")
+        try:
+            detail = step()
+            results.append(f"PASS {name}" + (f": {detail}" if detail else ""))
+        except Exception:
+            failed = True
+            results.append(f"FAIL {name}")
+            texts = re.findall(r'(?:text|resource-id|content-desc)="([^"]+)"', device.dump_hierarchy())
+            crash = shell("logcat -d -s AndroidRuntime:E ReactNativeJS:E ExoPlayerImplInternal:E | tail -25")
+            annotate("error", name, traceback.format_exc()[-900:] + "\nSCREEN " + " | ".join(texts)[:1500] + "\n" + crash[-1000:])
+        print(results[-1], flush=True)
+        device.screenshot(str(SHOTS / f"{len(results):02d}-{step.__name__}.png"))
+        if failed:
+            break
+    annotate("notice", "Device test", "\n".join(results))
+    sys.exit(failed)
+
+
+main()

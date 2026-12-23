@@ -53,7 +53,7 @@ jobs:
           cache: npm
           cache-dependency-path: aj-studio/package-lock.json
       - run: npm ci --no-audit --no-fund
-      - run: npm run test:live
+      - run: npm run test:live -- --reporters=default --reporters=github-actions
 
   apk:
     name: Build APK
@@ -112,3 +112,36 @@ jobs:
           path: aj-studio/out/aj-studio-x86_64.apk
           if-no-files-found: error
           retention-days: 7
+
+  device:
+    name: Emulator test
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: aj-studio-emulator-apk
+          path: aj-studio/out
+      - run: pip install uiautomator2==3.15.2
+      - name: Allow hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 4096M
+          disable-animations: true
+          working-directory: aj-studio
+          script: python3 tests/device/run.py out/aj-studio-x86_64.apk
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: screenshots
+          path: aj-studio/out/screenshots
