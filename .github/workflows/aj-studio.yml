@@ -40,6 +40,29 @@ jobs:
       - run: npm test
       - run: npm run test:native
 
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - working-directory: .
+        run: |
+          t() { n=$1; shift; r=$(curl -s -m 25 -o /tmp/o -w '%{http_code} %{content_type} %{size_download}' "$@"); m="$m$n: $r $(head -c 150 /tmp/o | tr '\n' ' ')%0A"; }
+          B='https://ccmixter.org/api/query?f=json&limit=3'
+          t plain "$B"
+          t accept -H 'Accept: application/json' "$B"
+          t ua -A 'AJStudio/1.0 (Android)' "$B"
+          t okhttp -A 'okhttp/4.12.0' -H 'Accept: application/json' "$B"
+          t node -A node -H 'Accept: application/json' "$B"
+          t browser -A 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/140 Mobile Safari/537.36' "$B"
+          t rank "$B&sort=rank"
+          t date "$B&sort=date"
+          t offset "$B&sort=date&offset=0"
+          t limit20 'https://ccmixter.org/api/query?f=json&limit=20&sort=date'
+          t search "$B&search=piano&search_type=all&sort=rank"
+          t tags "$B&tags=jazz,hip_hop&type=any&sort=rank"
+          t user "$B&user=texasradiofish"
+          t file -r 0-99 'https://ccmixter.org/content/texasradiofish/texasradiofish_-_Snow_Date.mp3'
+          echo "::notice title=probe::$m"
+
   live:
     # Uses the real catalogues, so an outage there can fail it.
     name: Live catalogue and downloads

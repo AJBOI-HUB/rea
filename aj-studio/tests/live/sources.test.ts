@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 import * as archive from "../../src/catalog/archive";
 import * as ccmixter from "../../src/catalog/ccmixter";
 import { Catalog, COLLECTIONS } from "../../src/catalog/catalog";
@@ -25,7 +27,6 @@ async function downloadCheck(track: Track): Promise<void> {
     (bytes[0] === 0xff && (bytes[1]! & 0xe0) === 0xe0);
   expect(isMp3).toBe(true);
   if (track.md5) {
-    const { createHash } = await import("node:crypto");
     expect(createHash("md5").update(bytes).digest("hex")).toBe(track.md5);
   }
 }
