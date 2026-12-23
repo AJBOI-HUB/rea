@@ -31,3 +31,15 @@ allprojects {
         }
     }
 }
+
+// Some native modules (notably @op-engineering/op-sqlite 3.0.7) still declare
+// minSdkVersion 21, but React Native 0.76's Hermes tooling is built for 24.
+// Raise every Android library module to the app's minSdk so the CMake builds
+// agree with the Hermes prebuilts.
+subprojects { subproject ->
+    subproject.plugins.withId('com.android.library') {
+        subproject.afterEvaluate {
+            subproject.android.defaultConfig.minSdkVersion 24
+        }
+    }
+}
