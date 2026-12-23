@@ -57,13 +57,22 @@ def tap(name, seconds=30):
 
 def launch():
     shell(f"am start -W -n {PACKAGE}/.MainActivity", check=True)
-    view("tab-Home", 60)
+    # A slow emulator can report its own launcher as frozen, on top of the app.
+    def ready():
+        frozen = device(textContains="Launcher isn't responding")
+        if frozen.exists:
+            device(resourceId="android:id/aerr_wait").click_exists(timeout=2)
+            shell(f"am start -n {PACKAGE}/.MainActivity")
+        return device(resourceId="tab-Home").exists
+
+    wait("the home screen", ready, 150)
 
 
 def search(text, availability=None):
     tap("tab-Search")
     tap("search-input")
     view("search-input").set_text(text)
+    time.sleep(1)
     device.press("enter")
     if availability:
         if not device(resourceId=f"availability-{availability}").exists:
@@ -273,7 +282,6 @@ def main():
     adb("wait-for-device")
     adb("install", "-r", sys.argv[1])
     shell(f"pm grant {PACKAGE} android.permission.POST_NOTIFICATIONS")
-    # Slow emulators often report their own launcher as frozen, over our app.
     shell("settings put global hide_error_dialogs 1")
     shell("settings put secure immersive_mode_confirmations confirmed")
     device = uiautomator2.connect()

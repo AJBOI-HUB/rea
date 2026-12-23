@@ -74,7 +74,8 @@ export function SearchScreen() {
             ref={input}
             value={text}
             onChangeText={setText}
-            onSubmitEditing={() => submit(text)}
+            // State can lag behind a fast typist, so use the field's own text.
+            onSubmitEditing={(event) => submit(event.nativeEvent.text)}
             placeholder="Songs, artists, albums, genres"
             placeholderTextColor={colours.muted}
             returnKeyType="search"
