@@ -2,6 +2,11 @@ name: AJ Studio
 
 on:
   push:
+    branches: [main]
+    paths:
+      - "aj-studio/**"
+      - ".github/workflows/aj-studio.yml"
+  pull_request:
     paths:
       - "aj-studio/**"
       - ".github/workflows/aj-studio.yml"
