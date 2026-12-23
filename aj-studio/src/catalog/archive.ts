@@ -173,7 +173,10 @@ const encodePath = (path: string) =>
 
 /** Uploaders often leave the file name as the title. Tidy, never invent. */
 export function tidyTitle(title: string): string {
-  const withoutExtension = title.replace(/\.(mp3|ogg|flac|wav|m4a|opus)$/i, "");
+  const withoutExtension = title.replace(
+    /\.(mp3|ogg|flac|wav|m4a|opus|aiff?)$/i,
+    "",
+  );
   if (withoutExtension.includes(" ")) return withoutExtension;
   return (
     withoutExtension

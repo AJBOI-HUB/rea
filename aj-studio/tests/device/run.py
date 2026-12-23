@@ -64,13 +64,7 @@ def search(text, availability=None):
     tap("tab-Search")
     tap("search-input")
     view("search-input").set_text(text)
-    time.sleep(1)
-    print("search field:", view("search-input").info, shell("dumpsys input_method | grep -E 'mInputShown|imeOptions|mServedView' | head -5"))
     device.press("enter")
-    time.sleep(3)
-    if device(text=f"Search for {text}").exists or device(description=f"Search for {text}").exists:
-        annotate("warning", "Enter ignored", str(view("search-input").info) + shell("dumpsys input_method | grep -E 'mInputShown|imeOptions|mServedView|mCurMethodId' | head -8"))
-        shell("input keyevent 66")
     if availability:
         if not device(resourceId=f"availability-{availability}").exists:
             tap("filters")
@@ -221,12 +215,14 @@ def plays_in_background():
     time.sleep(15)
     assert sounding(), "silent with the screen off"
     assert "MediaStyle" in shell("dumpsys notification --noredact"), "no media notification"
+    # Android drops injected keys while the screen is off.
+    device.screen_on()
+    device.unlock()
+    device.press("home")
     shell("input keyevent KEYCODE_MEDIA_PAUSE")
     wait("pause", lambda: session().startswith("PAUSED") and not sounding(), 10)
     shell("input keyevent KEYCODE_MEDIA_PLAY")
     wait("play", lambda: session().startswith("PLAYING") and sounding(), 10)
-    device.screen_on()
-    device.unlock()
     launch_again()
     after = seconds_played()
     assert after >= before + 18, f"position went from {before} to {after}"
