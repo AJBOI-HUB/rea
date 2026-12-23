@@ -159,3 +159,24 @@ jobs:
         with:
           name: screenshots-${{ matrix.api }}
           path: aj-studio/out/screenshots
+      - if: always() && matrix.api != 34
+        run: |
+          pip install pillow
+          python3 - <<'P'
+          import glob, base64
+          from PIL import Image
+          f=sorted(glob.glob('out/screenshots/*.png'))
+          ims=[Image.open(x).convert('RGB').resize((330,733)) for x in f]
+          m=Image.new('RGB',(330*len(ims),733))
+          for i,x in enumerate(ims): m.paste(x,(330*i,0))
+          for q in range(60,5,-5):
+            m.save('/tmp/m.webp',quality=q,method=6); b=base64.b64encode(open('/tmp/m.webp','rb').read()).decode()
+            if len(b)<115000: break
+          print(q,len(b)); open('/tmp/b','w').write(b)
+          P
+      - if: always() && matrix.api != 34
+        run: python3 -c "b=open('/tmp/b').read();[print(f'::notice title=IMG{i:03d}::'+b[i*3900:i*3900+3900]) for i in range(0,10)]"
+      - if: always() && matrix.api != 34
+        run: python3 -c "b=open('/tmp/b').read();[print(f'::notice title=IMG{i:03d}::'+b[i*3900:i*3900+3900]) for i in range(10,20)]"
+      - if: always() && matrix.api != 34
+        run: python3 -c "b=open('/tmp/b').read();[print(f'::notice title=IMG{i:03d}::'+b[i*3900:i*3900+3900]) for i in range(20,30)]"

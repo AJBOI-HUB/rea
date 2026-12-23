@@ -62,8 +62,15 @@ def launch():
 
 def search(text, availability=None):
     tap("tab-Search")
+    tap("search-input")
     view("search-input").set_text(text)
+    time.sleep(1)
+    print("search field:", view("search-input").info, shell("dumpsys input_method | grep -E 'mInputShown|imeOptions|mServedView' | head -5"))
     device.press("enter")
+    time.sleep(3)
+    if device(text=f"Search for {text}").exists or device(description=f"Search for {text}").exists:
+        annotate("warning", "Enter ignored", str(view("search-input").info) + shell("dumpsys input_method | grep -E 'mInputShown|imeOptions|mServedView|mCurMethodId' | head -8"))
+        shell("input keyevent 66")
     if availability:
         if not device(resourceId=f"availability-{availability}").exists:
             tap("filters")
@@ -214,16 +221,16 @@ def plays_in_background():
     time.sleep(15)
     assert sounding(), "silent with the screen off"
     assert "MediaStyle" in shell("dumpsys notification --noredact"), "no media notification"
-    shell("cmd media_session dispatch pause")
+    shell("input keyevent KEYCODE_MEDIA_PAUSE")
     wait("pause", lambda: session().startswith("PAUSED") and not sounding(), 10)
-    shell("cmd media_session dispatch play")
+    shell("input keyevent KEYCODE_MEDIA_PLAY")
     wait("play", lambda: session().startswith("PLAYING") and sounding(), 10)
     device.screen_on()
     device.unlock()
     launch_again()
     after = seconds_played()
     assert after >= before + 18, f"position went from {before} to {after}"
-    shell("cmd media_session dispatch pause")
+    shell("input keyevent KEYCODE_MEDIA_PAUSE")
     return f"position moved from {before}s to {after}s, media keys worked"
 
 
@@ -286,9 +293,9 @@ def main():
             results.append(f"FAIL {name}")
             print(traceback.format_exc()[-300:], flush=True)
             texts = re.findall(r'(?:text|resource-id|content-desc)="([^"]+)"', device.dump_hierarchy())
-            crash = shell("logcat -d -s AndroidRuntime:E ReactNativeJS:E ExoPlayerImplInternal:E | tail -25")
+            crash = shell("logcat -d -s AndroidRuntime:E ReactNativeJS:E ExoPlayerImplInternal:E | cut -c32- | head -40")
             device.screenshot(str(SHOTS / f"{len(results):02d}-{step.__name__}.png"))
-            annotate("error", name, traceback.format_exc()[-900:] + "\nSCREEN " + " | ".join(texts)[:1500] + "\n" + crash[-1000:])
+            annotate("error", name, traceback.format_exc()[-900:] + "\nSCREEN " + " | ".join(t for t in texts if "systemui" not in t)[:800] + "\n" + crash[:1700])
         else:
             device.screenshot(str(SHOTS / f"{len(results):02d}-{step.__name__}.png"))
         print(results[-1], flush=True)
