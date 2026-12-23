@@ -1,0 +1,13 @@
+diff --git a/node_modules/@op-engineering/op-sqlite/android/build.gradle b/node_modules/@op-engineering/op-sqlite/android/build.gradle
+index f3e7784..45eb243 100644
+--- a/node_modules/@op-engineering/op-sqlite/android/build.gradle
++++ b/node_modules/@op-engineering/op-sqlite/android/build.gradle
+@@ -69,7 +69,7 @@ android {
+   }
+ 
+   defaultConfig {
+-    minSdkVersion 21 
++    minSdkVersion 24 
+     targetSdkVersion safeExtGet('targetSdkVersion', 34)
+     versionCode 1
+     versionName "1.0"
