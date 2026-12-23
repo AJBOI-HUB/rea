@@ -1,0 +1,44 @@
+{
+  "expo": {
+    "name": "AJ Studio",
+    "slug": "aj-studio",
+    "version": "1.1.0",
+    "scheme": "ajstudio",
+    "platforms": ["android"],
+    "orientation": "portrait",
+    "backgroundColor": "#0B0A09",
+    "icon": "./assets/icon.png",
+    "android": {
+      "package": "com.ajstudio.music",
+      "versionCode": 2,
+      "allowBackup": false,
+      "adaptiveIcon": {
+        "backgroundColor": "#0B0A09",
+        "foregroundImage": "./assets/icon-foreground.png",
+        "monochromeImage": "./assets/icon-monochrome.png"
+      },
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.VIBRATE",
+        "android.permission.USE_BIOMETRIC",
+        "android.permission.USE_FINGERPRINT"
+      ]
+    },
+    "plugins": [
+      "expo-sqlite",
+      "expo-font",
+      ["expo-secure-store", { "configureAndroidBackup": false }],
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#0B0A09",
+          "image": "./assets/splash.png",
+          "imageWidth": 160
+        }
+      ],
+      "./plugins/withAbiSplits"
+    ]
+  }
+}

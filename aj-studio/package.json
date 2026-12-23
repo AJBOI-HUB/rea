@@ -1,0 +1,51 @@
+{
+  "name": "aj-studio",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AJ Studio: discover, download and play openly licensed music offline on Android.",
+  "main": "index.ts",
+  "scripts": {
+    "start": "expo start",
+    "android": "expo run:android",
+    "prebuild": "expo prebuild --platform android --clean",
+    "typecheck": "tsc --noEmit",
+    "test": "jest",
+    "test:live": "AJ_LIVE=1 jest --testPathPattern tests/live --runInBand",
+    "test:native": "bash tests/native/run.sh",
+    "bundle:check": "expo export --platform android --output-dir dist"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "dependencies": {
+    "@expo-google-fonts/bricolage-grotesque": "^0.4.2",
+    "@expo-google-fonts/figtree": "^0.4.1",
+    "@expo/vector-icons": "^15.1.1",
+    "@react-native-community/slider": "^5.2.1",
+    "@react-navigation/bottom-tabs": "^7.24.0",
+    "@react-navigation/native": "^7.5.5",
+    "@react-navigation/native-stack": "^7.22.0",
+    "expo": "~58.1.5",
+    "expo-document-picker": "~58.0.5",
+    "expo-font": "~58.0.12",
+    "expo-image": "~58.0.19",
+    "expo-linear-gradient": "~58.0.4",
+    "expo-network": "~58.0.6",
+    "expo-secure-store": "~58.0.4",
+    "expo-splash-screen": "~58.0.16",
+    "expo-sqlite": "~58.0.20",
+    "expo-status-bar": "~58.0.6",
+    "react": "^19.3.0",
+    "react-native": "^0.88.2",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-screens": "~4.31.0",
+    "zustand": "^5.1.1"
+  },
+  "devDependencies": {
+    "@types/jest": "^29.5.14",
+    "@types/node": "^22.20.8",
+    "@types/react": "~19.3.0",
+    "jest": "^29.7.0",
+    "typescript": "~6.0.3"
+  }
+}
