@@ -276,12 +276,20 @@ def main():
             if step is app_starts:
                 break
             # Later steps still say something useful from a clean start.
-            network(True)
-            shell("input keyevent KEYCODE_WAKEUP")
-            shell(f"am force-stop {PACKAGE}")
-            launch()
+            try:
+                network(True)
+                shell("input keyevent KEYCODE_WAKEUP")
+                shell(f"am force-stop {PACKAGE}")
+                launch()
+            except Exception:
+                results.append("STOPPED: " + traceback.format_exc()[-400:])
+                break
     annotate("notice", "Device test", "\n".join(results))
     sys.exit(failed)
 
 
-main()
+try:
+    main()
+except Exception:
+    annotate("error", "Device test stopped", traceback.format_exc())
+    raise

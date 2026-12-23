@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 
 import * as archive from "../../src/catalog/archive";
 import { Catalog, COLLECTIONS } from "../../src/catalog/catalog";
+import { CatalogError } from "../../src/catalog/http";
 import * as jamendo from "../../src/catalog/jamendo";
 import * as openverse from "../../src/catalog/openverse";
 import { Repository } from "../../src/db/repository";
@@ -69,7 +70,17 @@ test("streaming-only concerts are preview-only", async () => {
 });
 
 test("Openverse previews play and can't be downloaded", async () => {
-  const tracks = await openverse.searchTracks("piano", 1);
+  const tracks = await openverse.searchTracks("piano", 1).catch((error) => {
+    // Ten searches a day per address, and CI machines share theirs.
+    if (error instanceof CatalogError && error.kind === "busy") return null;
+    throw error;
+  });
+  if (!tracks) {
+    process.stdout.write(
+      "::warning title=Openverse not checked::Its daily limit was reached.\n",
+    );
+    return;
+  }
   expect(tracks.length).toBeGreaterThan(0);
   for (const track of tracks) expect(downloadBlocker(track)).not.toBeNull();
   await streamCheck(tracks[0]!);
