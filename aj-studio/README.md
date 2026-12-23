@@ -80,7 +80,14 @@ Internet and network state, notifications, foreground service (downloads and pla
 
 ### Results on 23 December 2026
 
-RESULTS
+- TypeScript: no errors.
+- Unit tests: 59 of 59 passed.
+- Kotlin download engine on a desktop JVM: 16 of 16 passed.
+- Kotlin type check against the Android 36, Media3 1.9.1 and Expo sources: no errors. A few AndroidX classes were hand-written stand-ins.
+- Production JavaScript bundle and Android project generation: both succeeded.
+- Interface: every main screen was opened in a desktop browser with sample catalogue answers and a simulated downloader and player.
+
+Not run yet, because GitHub Actions is off: the APK build, the live catalogue tests, and anything on a phone or emulator. That includes real playback, background and lock-screen controls, and notifications.
 
 ## Known limits
 
