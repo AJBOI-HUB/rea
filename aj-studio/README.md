@@ -6,10 +6,11 @@ AJ Studio is an Android app that finds openly licensed music, saves it to the ph
 
 ## Get the APK
 
-1. In the repository on GitHub, open **Settings → Actions → General** and choose **Allow all actions and reusable workflows**. Actions are currently switched off for this repository.
-2. Open **Actions → AJ Studio**. The workflow runs when a pull request or `main` changes `aj-studio/`. Once it is on `main` you can also press **Run workflow**.
-3. Open the finished run and download **aj-studio-apk**. Unzip it.
-4. Install `aj-studio-arm64-v8a.apk`. Use `aj-studio-armeabi-v7a.apk` only on older 32-bit phones.
+1. Open [Actions → AJ Studio](https://github.com/AJBOI-HUB/rea/actions/workflows/aj-studio.yml) while signed in to GitHub, and pick the newest finished run.
+2. Under **Artifacts**, download **aj-studio-apk** and unzip it.
+3. Install `aj-studio-arm64-v8a.apk`. Use `aj-studio-armeabi-v7a.apk` only on older 32-bit phones.
+
+The workflow runs when a pull request or `main` changes `aj-studio/`. Once it is on `main` you can also press **Run workflow**.
 
 The APK is signed with the public debug key from the Expo template. That is fine for your own phone. For the Play Store, create your own key and set it as the release `signingConfig`.
 
@@ -91,9 +92,9 @@ Internet and network state, notifications, foreground service (downloads and pla
 
 - GitHub Actions built the APKs.
 - Live catalogues: search, a full download matched to its published checksum, preview streams, collections, genres and Jamendo's rejection of a bad key all passed.
-- Emulators running Android 11, 14 and 16, with the real APK and real music: see [the latest runs](https://github.com/AJBOI-HUB/rea/actions/workflows/aj-studio.yml). Each run starts the app, searches, downloads a song and checks the file, confirms a preview-only track can't be saved, makes a playlist, restarts with no network, plays the saved song offline, keeps playing with the screen off, answers media keys, and shows and recovers from a failed download.
+- Emulators running Android 11, 14 and 16, with the real APK and real music: all nine steps passed on each ([run](https://github.com/AJBOI-HUB/rea/actions/runs/51375867295)). The test starts the app, searches, downloads a song and checks the file, confirms a preview-only track can't be saved, makes a playlist, restarts with no network, plays the saved song offline, keeps playing with the screen off, answers media keys, and shows and recovers from a failed download.
 
-Not tested: a physical phone, lock-screen buttons by touch, Jamendo with a real client ID, and very long listening sessions.
+Not tested on a device: a physical phone, pausing and resuming a download by hand (covered by the Kotlin engine tests), lock-screen buttons by touch, Jamendo with a real client ID, and very long listening sessions.
 
 ## Known limits
 
