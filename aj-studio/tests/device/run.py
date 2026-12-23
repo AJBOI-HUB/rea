@@ -72,6 +72,8 @@ def search(text, availability=None):
     tap("tab-Search")
     tap("search-input")
     view("search-input").set_text(text)
+    # The first opening is slow, and a key sent before the keyboard is up is lost.
+    wait("the keyboard", lambda: "mInputShown=true" in shell("dumpsys input_method"), 30)
     time.sleep(1)
     device.press("enter")
     if availability:
