@@ -48,14 +48,16 @@ jobs:
           t() { n=$1; shift; r=$(curl -s -m 25 -o /tmp/o -w '%{http_code} %{content_type} %{size_download}' "$@"); m="$m$n: $r $(head -c 40 /tmp/o | tr -cd 'a-zA-Z0-9<_: ')%0A"; }
           B='https://ccmixter.org/api/query?f=json&limit=3'
           U='https://ccmixter.org/api/query?f=json'
-          for l in 8 10 12 15 20 50; do t "date$l" "$U&limit=$l&sort=date"; t "rank$l" "$U&limit=$l&sort=rank"; done
-          for l in 8 10 15; do t "s$l" "$U&limit=$l&search=piano&search_type=all&sort=rank"; t "s2-$l" "$U&limit=$l&offset=$l&search=piano&search_type=all&sort=rank"; done
-          for l in 8 10 15; do t "g$l" "$U&limit=$l&tags=jazz&type=any&sort=rank"; done
-          t two "$U&limit=10&tags=hip_hop,rap&type=any&sort=rank"
-          t ed "$U&limit=10&tags=editorial_pick&type=any&sort=date"
-          t user "$U&limit=10&user=texasradiofish"
-          t count "$U&f=count&limit=10&tags=jazz"
-          t file -r 0-99 'https://ccmixter.org/content/texasradiofish/texasradiofish_-_Snow_Date.mp3'
+          for v in default diginfo dig digit files info links links_by links_dl playlist playable stream upload mp3 rss_20 ids; do t "v-$v" "$U&limit=8&sort=date&dataview=$v"; grep -c download_url /tmp/o >/dev/null && m="$m   HAS_URL lic=$(grep -c license_url /tmp/o) desc=$(grep -c description /tmp/o)%0A"; done
+          F='https://ccmixter.org/content/texasradiofish/texasradiofish_-_Snow_Date.mp3'
+          t f-curl "$F" -r 0-99
+          t f-full "$F"
+          t f-app -A 'AJStudio/1.0 (Android; +https://github.com/AJBOI-HUB/rea)' "$F"
+          t f-dalvik -A 'Dalvik/2.1.0 (Linux; U; Android 14; Pixel 6)' "$F"
+          t f-browser -A 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/140 Safari/537.36' "$F"
+          t f-referer -e 'https://ccmixter.org/files/texasradiofish/71607' "$F"
+          t f-appref -A 'AJStudio/1.0 (Android)' -e 'https://ccmixter.org/files/texasradiofish/71607' "$F"
+          t robots https://ccmixter.org/robots.txt
           echo "::notice title=probe::$m"
 
   live:
