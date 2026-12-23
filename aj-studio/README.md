@@ -83,13 +83,17 @@ Internet and network state, notifications, foreground service (downloads and pla
 ### Results on 23 December 2026
 
 - TypeScript: no errors.
-- Unit tests: 59 of 59 passed.
+- Unit tests: 56 of 56 passed.
 - Kotlin download engine on a desktop JVM: 16 of 16 passed.
 - Kotlin type check against the Android 36, Media3 1.9.1 and Expo sources: no errors. A few AndroidX classes were hand-written stand-ins.
 - Production JavaScript bundle and Android project generation: both succeeded.
 - Interface: every main screen was opened in a desktop browser with sample catalogue answers and a simulated downloader and player.
 
-Not run yet, because GitHub Actions is off: the APK build, the live catalogue tests, and anything on a phone or emulator. That includes real playback, background and lock-screen controls, and notifications.
+- GitHub Actions built the APKs.
+- Live catalogues: search, a full download matched to its published checksum, preview streams, collections, genres and Jamendo's rejection of a bad key all passed.
+- Emulators running Android 11, 14 and 16, with the real APK and real music: see [the latest runs](https://github.com/AJBOI-HUB/rea/actions/workflows/aj-studio.yml). Each run starts the app, searches, downloads a song and checks the file, confirms a preview-only track can't be saved, makes a playlist, restarts with no network, plays the saved song offline, keeps playing with the screen off, answers media keys, and shows and recovers from a failed download.
+
+Not tested: a physical phone, lock-screen buttons by touch, Jamendo with a real client ID, and very long listening sessions.
 
 ## Known limits
 

@@ -280,8 +280,10 @@ results = []
 def main():
     global device
     SHOTS.mkdir(parents=True, exist_ok=True)
-    adb("root")
+    # A new emulator can drop its connection just after it reports ready.
+    wait("a root connection", lambda: "uid=0" in adb("root", check=False) + adb("shell", "id", check=False), 120)
     adb("wait-for-device")
+    wait("Android to start", lambda: shell("getprop sys.boot_completed").strip() == "1", 120)
     adb("install", "-r", sys.argv[1])
     shell(f"pm grant {PACKAGE} android.permission.POST_NOTIFICATIONS")
     shell("settings put global hide_error_dialogs 1")

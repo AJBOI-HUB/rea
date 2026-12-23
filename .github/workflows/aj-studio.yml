@@ -56,7 +56,6 @@ jobs:
       - run: npm run test:live -- --reporters=default --reporters=github-actions
 
   apk:
-    if: false
     name: Build APK
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -116,9 +115,7 @@ jobs:
 
   device:
     name: Emulator test (API ${{ matrix.api }})
-    permissions:
-      actions: read
-      contents: read
+    needs: apk
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -132,8 +129,6 @@ jobs:
         with:
           name: aj-studio-emulator-apk
           path: aj-studio/out
-          run-id: 51369536232
-          github-token: ${{ github.token }}
       - run: pip install uiautomator2==3.15.2
       - name: Allow hardware acceleration
         run: |
