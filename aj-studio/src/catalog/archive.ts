@@ -86,6 +86,11 @@ export const freeMusicArchiveReleases = (options: Query) =>
     options,
     "downloads desc",
   );
+export const soundtrackReleases = (options: Query) =>
+  popularReleases({
+    ...options,
+    clause: subjectClause(["soundtrack", "film music", "film score"]),
+  });
 export const streamOnlyReleases = (options: Query) =>
   query(STREAM_ONLY, options, "downloads desc");
 export const genreReleases = (genre: Genre, options: Query) =>

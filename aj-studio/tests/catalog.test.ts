@@ -21,22 +21,6 @@ const ARCHIVE_ITEM = {
   metadata: { title: "Blue Album", creator: "Ada", licenseurl: LICENCE },
   files: [{ name: "Blue Song.mp3", format: "VBR MP3", title: "Blue Song" }],
 };
-const CCMIXTER = [
-  {
-    upload_id: 1,
-    upload_name: "Blue",
-    user_name: "bo",
-    license_url: LICENCE,
-    file_page_url: "https://ccmixter.org/files/bo/1",
-    files: [
-      {
-        file_format_info: { "media-type": "audio", "default-ext": "mp3" },
-        download_url: "https://ccmixter.org/content/bo/1.mp3",
-      },
-    ],
-  },
-];
-
 let answers: Record<string, unknown>;
 let requested: string[];
 let now: number;
@@ -47,7 +31,6 @@ beforeEach(() => {
   answers = {
     "archive.org/advancedsearch": ARCHIVE_SEARCH,
     "archive.org/metadata": ARCHIVE_ITEM,
-    "ccmixter.org": CCMIXTER,
   };
   jest.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
     const url = String(input);
@@ -69,19 +52,19 @@ const open = () =>
     () => now,
   );
 
-test("search combines sources and finds songs inside albums", async () => {
+test("search finds albums and the songs inside albums", async () => {
   const page = await open().search("blue", { availability: "download" });
-  expect(page.tracks.map((t) => t.title).sort()).toEqual(["Blue", "Blue Song"]);
+  expect(page.tracks.map((t) => t.title)).toEqual(["Blue Song"]);
   expect(page.releases.map((r) => r.ref)).toEqual(["blue"]);
   expect(page.notices).toEqual([]);
 });
 
 test("one source failing leaves the others and says so", async () => {
-  answers["ccmixter.org"] = 429;
-  const page = await open().search("blue", { availability: "download" });
-  expect(page.tracks).toHaveLength(1);
+  answers["api.openverse.org"] = 429;
+  const page = await open().search("blue", { availability: "all" });
+  expect(page.tracks.length).toBeGreaterThan(0);
   expect(page.notices).toEqual([
-    "ccMixter has reached its request limit. Try again later.",
+    "Openverse has reached its request limit. Try again later.",
   ]);
 });
 
@@ -91,7 +74,7 @@ test("offline, an earlier answer is shown even when it is old", async () => {
   answers = {};
   now = 1e12;
   expect(await catalog.newReleases()).toHaveLength(2);
-  await expect(catalog.newTracks()).rejects.toThrow("can't be reached");
+  await expect(catalog.packs()).rejects.toThrow("can't be reached");
 });
 
 test("repeated searches are answered from the cache", async () => {

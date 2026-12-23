@@ -1,8 +1,7 @@
-export type SourceId = "archive" | "ccmixter" | "jamendo" | "openverse";
+export type SourceId = "archive" | "jamendo" | "openverse";
 
 export const SOURCE_NAMES: Record<SourceId, string> = {
   archive: "Internet Archive",
-  ccmixter: "ccMixter",
   jamendo: "Jamendo",
   openverse: "Openverse",
 };

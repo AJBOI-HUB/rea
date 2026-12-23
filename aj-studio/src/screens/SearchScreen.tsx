@@ -249,7 +249,7 @@ function Recent({
       <Message
         icon="search"
         title="Find something to keep"
-        body="Results come straight from the Internet Archive and ccMixter, and everything marked downloadable is free to save."
+        body="Results come straight from the Internet Archive, and everything marked downloadable is free to save."
       />
     );
   }

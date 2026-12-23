@@ -1,5 +1,4 @@
 import { parseRelease, textClause } from "../src/catalog/archive";
-import { parseUploads } from "../src/catalog/ccmixter";
 import { durationMs, parseLooseJson } from "../src/catalog/http";
 import { parseTracks } from "../src/catalog/jamendo";
 import { parseResults } from "../src/catalog/openverse";
@@ -107,66 +106,6 @@ describe("Internet Archive", () => {
       "(title:a OR creator:a OR subject:a) AND (title:collection OR creator:collection OR subject:collection) AND (title:x OR creator:x OR subject:x)",
     );
     expect(textClause("AND !!")).toBeNull();
-  });
-});
-
-describe("ccMixter", () => {
-  const upload = {
-    upload_id: 71607,
-    upload_name: "Snow &amp; Date",
-    upload_extra: { usertags: "instrumental,jazz", nsfw: false },
-    upload_tags: ",remix,audio,mp3,jazz,",
-    user_name: "texasradiofish",
-    user_real_name: "Texas Radio Fish",
-    file_page_url: "https://ccmixter.org/files/texasradiofish/71607",
-    license_url: CC_BY_NC,
-    upload_date_format: "Wed, Dec 23, 2026 @ 1:32 AM",
-    files: [
-      {
-        file_format_info: { "media-type": "archive", "default-ext": "zip" },
-        download_url: "https://ccmixter.org/content/a.zip",
-      },
-      {
-        file_format_info: {
-          "media-type": "audio",
-          "default-ext": "mp3",
-          ps: "3:49",
-        },
-        download_url: "http://ccmixter.org/content/a.mp3",
-        file_rawsize: 9172158,
-      },
-    ],
-  };
-
-  test("reads the mix and skips archives", () => {
-    expect(parseUploads([upload])[0]).toMatchObject({
-      id: "ccmixter:71607",
-      title: "Snow & Date",
-      artist: "Texas Radio Fish",
-      genre: "Jazz",
-      year: "2026",
-      durationMs: 229_000,
-      downloadUrl: "https://ccmixter.org/content/a.mp3",
-      sizeBytes: 9172158,
-      access: "download",
-    });
-  });
-
-  test("retired licences are preview-only", () => {
-    const [found] = parseUploads([
-      {
-        ...upload,
-        license_url: "http://creativecommons.org/licenses/sampling+/1.0/",
-      },
-    ]);
-    expect(found).toMatchObject({ access: "preview", downloadUrl: null });
-  });
-
-  test("skips adult uploads, broken rows and wrong shapes", () => {
-    expect(
-      parseUploads([{ ...upload, upload_extra: { nsfw: true } }, {}, null]),
-    ).toEqual([]);
-    expect(parseUploads("nope")).toEqual([]);
   });
 });
 

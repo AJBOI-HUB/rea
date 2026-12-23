@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
 
 import * as archive from "../../src/catalog/archive";
-import * as ccmixter from "../../src/catalog/ccmixter";
 import { Catalog, COLLECTIONS } from "../../src/catalog/catalog";
 import * as jamendo from "../../src/catalog/jamendo";
+import * as openverse from "../../src/catalog/openverse";
 import { Repository } from "../../src/db/repository";
 import { downloadBlocker } from "../../src/domain/access";
 import { GENRES } from "../../src/domain/genres";
@@ -31,17 +31,25 @@ async function downloadCheck(track: Track): Promise<void> {
   }
 }
 
+/** Previews must really play, so ask for the start of the sound. */
+async function streamCheck(track: Track): Promise<void> {
+  const response = await fetch(track.streamUrl!, {
+    headers: { Range: "bytes=0-999" },
+  });
+  expect([track.streamUrl, response.status]).toEqual([track.streamUrl, 206]);
+  await response.body?.cancel();
+}
+
 const smallest = (tracks: Track[]) =>
   tracks
     .filter((t) => t.fileExtension === "mp3" && t.access === "download")
     .sort((a, b) => (a.sizeBytes ?? 1e9) - (b.sizeBytes ?? 1e9))[0]!;
 
-test("search returns genuine, licensed results from both sources", async () => {
+test("search returns genuine, licensed songs and albums", async () => {
   const page = await open().search("piano", { availability: "download" });
   expect(page.notices).toEqual([]);
   expect(page.releases.length).toBeGreaterThan(0);
-  const sources = new Set(page.tracks.map((track) => track.source));
-  expect(sources).toEqual(new Set(["archive", "ccmixter"]));
+  expect(page.tracks.length).toBeGreaterThan(0);
   for (const track of page.tracks) expect(downloadBlocker(track)).toBeNull();
 });
 
@@ -51,16 +59,20 @@ test("an Internet Archive track downloads and matches its checksum", async () =>
   await downloadCheck(smallest(tracks));
 });
 
-test("a ccMixter track downloads completely", async () => {
-  await downloadCheck(smallest(await ccmixter.fetchTracks({ newest: true })));
-});
-
 test("streaming-only concerts are preview-only", async () => {
   const [release] = await archive.streamOnlyReleases({ rows: 1 });
   expect(release!.access).toBe("preview");
   const { tracks } = await archive.fetchRelease(release!.ref);
   expect(tracks.length).toBeGreaterThan(0);
   for (const track of tracks) expect(downloadBlocker(track)).not.toBeNull();
+  await streamCheck(tracks[0]!);
+});
+
+test("Openverse previews play and can't be downloaded", async () => {
+  const tracks = await openverse.searchTracks("piano", 1);
+  expect(tracks.length).toBeGreaterThan(0);
+  for (const track of tracks) expect(downloadBlocker(track)).not.toBeNull();
+  await streamCheck(tracks[0]!);
 });
 
 test("every collection has music", async () => {

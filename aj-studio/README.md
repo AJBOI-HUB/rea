@@ -34,11 +34,12 @@ APKs appear in `android/app/build/outputs/apk/release/`. To develop on a connect
 | ------------------------- | ---------- | --------------------------------------------------------------------------------------------------------- |
 | Internet Archive          | No         | Netlabel and Free Music Archive items with a Creative Commons or public-domain licence                    |
 | Internet Archive concerts | No         | Preview only, because these recordings are offered for streaming                                          |
-| ccMixter                  | No         | Uploads with a current Creative Commons licence                                                           |
 | Jamendo                   | Free ID    | Only when the artist allows downloads                                                                     |
 | Openverse                 | No         | Preview only. It lists Jamendo tracks without saying if downloads are allowed. Not used with a Jamendo ID |
 
 The Free Music Archive has no public API that we found, so the app uses the copies preserved at the Internet Archive.
+
+ccMixter was tried and left out. Its search API is open, but its server refuses audio requests that don't come from its own pages (HTTP 403), and it answers large searches with errors. Getting round that would mean faking where the request comes from.
 
 These catalogues hold independent music. Well-known commercial songs won't be there, and Amapiano is close to absent, so that page also shows related South African styles under their own heading.
 
@@ -71,12 +72,13 @@ Internet and network state, notifications, foreground service (downloads and pla
 
 ## Tests
 
-| Command               | What it runs                                                                                                                  |
-| --------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `npm run typecheck`   | TypeScript                                                                                                                    |
-| `npm test`            | Licence rules, source parsing, database, downloads and queue logic                                                            |
-| `npm run test:native` | The real Kotlin download engine against a local HTTPS server that drops, changes and breaks files. Needs Python 3 and OpenSSL |
-| `npm run test:live`   | Searches the real catalogues and downloads real tracks                                                                        |
+| Command                             | What it runs                                                                                                                  |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `npm run typecheck`                 | TypeScript                                                                                                                    |
+| `npm test`                          | Licence rules, source parsing, database, downloads and queue logic                                                            |
+| `npm run test:native`               | The real Kotlin download engine against a local HTTPS server that drops, changes and breaks files. Needs Python 3 and OpenSSL |
+| `python3 tests/device/run.py <apk>` | Drives the real app on an emulator with `adb root`: search, download, offline and background playback, restart, failures      |
+| `npm run test:live`                 | Searches the real catalogues and downloads real tracks                                                                        |
 
 ### Results on 23 December 2026
 
@@ -94,5 +96,4 @@ Not run yet, because GitHub Actions is off: the APK build, the live catalogue te
 - Some Android makers stop background apps. If music or downloads stop with the screen off, exclude AJ Studio from battery optimisation.
 - Android 15 and newer limit download services to six hours a day in the background. Unfinished downloads continue when the app is opened.
 - Force-stopping the app pauses downloads until it is opened again.
-- ccMixter publishes no cover art through its API, so those tracks show a placeholder.
 - Download links are checked for permission when a track is found. If an artist changes the licence later, saved tracks keep the licence shown when they were downloaded.

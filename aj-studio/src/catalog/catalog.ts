@@ -2,7 +2,6 @@ import type { Repository } from "../db/repository";
 import { GENRES, type Genre } from "../domain/genres";
 import type { Access, Release, ReleaseDetail, Track } from "../domain/types";
 import * as archive from "./archive";
-import * as ccmixter from "./ccmixter";
 import { CatalogError } from "./http";
 import * as jamendo from "./jamendo";
 import * as openverse from "./openverse";
@@ -139,24 +138,6 @@ export class Catalog {
           // The line above already reports this failure.
           () => ({}),
         ),
-        this.cached(`cc:s:${query}:${genre?.id ?? ""}:${page}`, 6 * HOUR, () =>
-          ccmixter.fetchTracks({
-            ...(query ? { search: query } : {}),
-            ...(genre ? { tags: genre.ccmixter } : {}),
-            page,
-          }),
-        ).then((tracks) => ({
-          tracks: rank(
-            // ccMixter ignores tags when it is given search text.
-            tracks.filter(
-              (track) =>
-                matches(track.access, availability) &&
-                (!genre || track.genre === genre.name),
-            ),
-            query,
-          ),
-          full: tracks.length === PAGE_SIZE,
-        })),
       );
     }
 
@@ -205,21 +186,28 @@ export class Catalog {
     return this.gather(parts, onUpdate);
   }
 
-  /** The Archive searches albums, so open the best ones to find their songs. */
-  private async songsFrom(
+  private async openReleases(
     releases: Release[],
-    query: string,
     availability: Availability,
-  ): Promise<Part> {
+  ): Promise<Track[][]> {
     const opened = await Promise.allSettled(
       releases
         .filter((release) => matches(release.access, availability))
         .slice(0, EXPANDED_RELEASES)
         .map((release) => this.release(release.ref)),
     );
-    const albums = opened
+    return opened
       .filter((result) => result.status === "fulfilled")
       .map((result) => result.value.tracks);
+  }
+
+  /** The Archive searches albums, so open the best ones to find their songs. */
+  private async songsFrom(
+    releases: Release[],
+    query: string,
+    availability: Availability,
+  ): Promise<Part> {
+    const albums = await this.openReleases(releases, availability);
     const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
     const named = (track: Track) =>
       terms.every((term) => track.title.toLowerCase().includes(term));
@@ -275,10 +263,11 @@ export class Catalog {
     );
   }
 
-  newTracks(): Promise<Track[]> {
-    return this.cached("cc:new", 3 * HOUR, () =>
-      ccmixter.fetchTracks({ newest: true, limit: 15 }),
-    ).then((tracks) => tracks.filter((track) => track.access !== "none"));
+  /** The opening song of each of the newest releases. */
+  async newTracks(): Promise<Track[]> {
+    const releases = await this.newReleases();
+    const albums = await this.openReleases(releases, "download");
+    return albums.flatMap((tracks) => tracks.slice(0, 1));
   }
 
   /** The source's own all-time download counts decide this order. */
@@ -294,20 +283,24 @@ export class Catalog {
     onUpdate?: (page: Page) => void,
   ): Promise<Page> {
     const key = this.jamendoKey();
+    const releases = this.cached(`ia:g:${genre.id}:${page}`, DAY, () =>
+      archive.genreReleases(genre, { page }),
+    );
     const parts: Promise<Part>[] = [
-      this.cached(`ia:g:${genre.id}:${page}`, DAY, () =>
-        archive.genreReleases(genre, { page }),
-      ).then((releases) => ({
-        releases,
-        full: releases.length === PAGE_SIZE,
-      })),
-      this.cached(`cc:g:${genre.id}:${page}`, DAY, () =>
-        ccmixter.fetchTracks({ tags: genre.ccmixter, page }),
-      ).then((tracks) => ({
-        tracks: tracks.filter((track) => track.access !== "none"),
-        full: tracks.length === PAGE_SIZE,
+      releases.then((found) => ({
+        releases: found,
+        full: found.length === PAGE_SIZE,
       })),
     ];
+    if (page === 1) {
+      parts.push(
+        releases.then(
+          (found) => this.songsFrom(found, "", "download"),
+          // The line above already reports this failure.
+          () => ({}),
+        ),
+      );
+    }
     if (key) {
       parts.push(
         this.cached(`ja:g:${genre.id}:${page}`, DAY, () =>
@@ -340,10 +333,6 @@ export class Catalog {
       part = this.cached(`ia:a:${ref}`, DAY, () =>
         archive.artistReleases(ref, { rows: 40 }),
       ).then((releases) => ({ releases }));
-    } else if (source === "ccmixter") {
-      part = this.cached(`cc:a:${ref}`, DAY, () =>
-        ccmixter.fetchTracks({ user: ref, limit: 50 }),
-      ).then((tracks) => ({ tracks }));
     } else if (source === "jamendo" && key) {
       part = this.cached(`ja:a:${ref}`, DAY, () =>
         jamendo.fetchTracks(key, { artist: ref, limit: 50 }),
@@ -351,20 +340,6 @@ export class Catalog {
     } else {
       part = Promise.resolve({});
     }
-    return this.gather([part], onUpdate);
-  }
-
-  collectionTracks(
-    id: string,
-    query: ccmixter.CcmixterQuery,
-    onUpdate: (page: Page) => void,
-  ): Promise<Page> {
-    const part = this.cached(`col:${id}:${query.page}`, DAY, () =>
-      ccmixter.fetchTracks(query),
-    ).then((tracks) => ({
-      tracks: tracks.filter((track) => track.access !== "none"),
-      full: tracks.length === PAGE_SIZE,
-    }));
     return this.gather([part], onUpdate);
   }
 
@@ -383,17 +358,6 @@ export class Catalog {
 
 /** Each collection is a query anyone can repeat on the source's own site. */
 export const COLLECTIONS: Collection[] = [
-  {
-    id: "editors",
-    title: "Editors' picks",
-    subtitle: "Chosen by the ccMixter editors",
-    load: (catalog, page, onUpdate) =>
-      catalog.collectionTracks(
-        "editors",
-        { tags: ["editorial_pick"], newest: true, page },
-        onUpdate,
-      ),
-  },
   {
     id: "public-domain",
     title: "Free of all limits",
@@ -419,13 +383,26 @@ export const COLLECTIONS: Collection[] = [
       ),
   },
   {
-    id: "film",
-    title: "Made for film",
-    subtitle: "Tagged for film and video on ccMixter",
+    id: "soundtracks",
+    title: "Soundtracks",
+    subtitle: "Tagged as film music or soundtrack",
     load: (catalog, page, onUpdate) =>
-      catalog.collectionTracks(
-        "film",
-        { tags: ["music_for_film"], page },
+      catalog.collectionReleases(
+        "soundtracks",
+        page,
+        () => archive.soundtrackReleases({ page }),
+        onUpdate,
+      ),
+  },
+  {
+    id: "concerts",
+    title: "Live concerts",
+    subtitle: "Streaming only, from the Live Music Archive",
+    load: (catalog, page, onUpdate) =>
+      catalog.collectionReleases(
+        "concerts",
+        page,
+        () => archive.streamOnlyReleases({ page }),
         onUpdate,
       ),
   },

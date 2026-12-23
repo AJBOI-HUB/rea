@@ -2,7 +2,6 @@ import type { SourceId, Track } from "./types";
 
 const DOWNLOAD_HOSTS: Record<SourceId, RegExp | null> = {
   archive: /(^|\.)archive\.org$/,
-  ccmixter: /(^|\.)ccmixter\.org$/,
   jamendo: /(^|\.)jamendo\.com$/,
   openverse: null,
 };

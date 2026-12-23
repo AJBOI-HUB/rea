@@ -105,7 +105,7 @@ export function HomeScreen() {
         <Recommendations />
         {tracks.data && tracks.data.length > 0 && (
           <>
-            <SectionTitle title="New on ccMixter" />
+            <SectionTitle title="New songs" />
             {tracks.data.slice(0, 5).map((track, index) => (
               <TrackRow
                 key={track.id}
@@ -117,7 +117,7 @@ export function HomeScreen() {
         )}
         {others.length > 0 && (
           <>
-            <SectionTitle title="New on the Internet Archive" />
+            <SectionTitle title="New albums" />
             <ReleaseShelf releases={others} />
           </>
         )}

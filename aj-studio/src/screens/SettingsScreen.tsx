@@ -129,9 +129,9 @@ export function SettingsScreen() {
           <Text variant="heading">Where the music comes from</Text>
           <Text style={{ color: colours.muted }}>
             Internet Archive netlabels and its Free Music Archive collection,
-            ccMixter, Jamendo and Openverse. Each track keeps its own licence
-            and credit, shown on its details page. AJ Studio isn't affiliated
-            with any of them.
+            Jamendo and Openverse. Each track keeps its own licence and credit,
+            shown on its details page. AJ Studio isn't affiliated with any of
+            them.
           </Text>
         </View>
       </ScrollView>
