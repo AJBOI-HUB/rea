@@ -1,3 +1,17 @@
+diff --git a/node_modules/@op-engineering/op-sqlite/android/CMakeLists.txt b/node_modules/@op-engineering/op-sqlite/android/CMakeLists.txt
+index b136956..2b08e45 100644
+--- a/node_modules/@op-engineering/op-sqlite/android/CMakeLists.txt
++++ b/node_modules/@op-engineering/op-sqlite/android/CMakeLists.txt
+@@ -70,8 +70,7 @@ target_link_libraries(
+   ${LOG_LIB}
+   fbjni::fbjni
+   ReactAndroid::jsi
+-  ReactAndroid::turbomodulejsijni
+-  ReactAndroid::react_nativemodule_core
++  ReactAndroid::reactnative
+   android
+ )
+ 
 diff --git a/node_modules/@op-engineering/op-sqlite/android/build.gradle b/node_modules/@op-engineering/op-sqlite/android/build.gradle
 index f3e7784..45eb243 100644
 --- a/node_modules/@op-engineering/op-sqlite/android/build.gradle
