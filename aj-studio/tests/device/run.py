@@ -89,7 +89,8 @@ def network(on):
 def session():
     dump = shell("dumpsys media_session")
     match = re.search(rf"package={PACKAGE}.*?state=PlaybackState {{state=(\w+)", dump, re.S)
-    return match.group(1) if match else ""
+    state = match.group(1) if match else ""
+    return {"3": "PLAYING", "2": "PAUSED"}.get(state, state)  # Numbers before Android 13.
 
 
 def sounding():
@@ -115,13 +116,28 @@ def app_starts():
 
 
 def search_is_real():
-    search("piano")
+    search("guitar")
     view("track-row", 60)
     return view("track-row").info["contentDescription"]
 
 
+def download_short_song():
+    """Some results are hour-long mixes; pick an ordinary song to save time."""
+    for _ in range(12):
+        song = device(textMatches=r".*·\s+[1-7]:[0-5]\d$")
+        for index in range(song.count):
+            _, y = song[index].center()
+            for button in device(resourceId="download-button"):
+                if abs(button.center()[1] - y) < 90:
+                    button.click()
+                    return
+        device.swipe_ext("up", scale=0.6)
+        time.sleep(1)
+    raise AssertionError("no ordinary song in the results")
+
+
 def track_downloads():
-    tap("download-button")
+    download_short_song()
     view("downloaded-mark", 240)
     files = wait("the file", music_files, 20)
     path = f"{MUSIC}/{files[0]}"
@@ -218,8 +234,9 @@ def launch_again():
 
 def failures_are_explained():
     tap("close-player")
-    search("piano")
-    tap("download-button")
+    search("guitar")
+    # Offline, so these come from the earlier search.
+    download_short_song()
     tap("tab-Downloads")
     message = device(textMatches=".*(internet connection|connection was lost|too slow).*")
     assert message.wait(timeout=90), "no error shown"

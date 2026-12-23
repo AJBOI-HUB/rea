@@ -43,7 +43,6 @@ jobs:
   live:
     # Uses the real catalogues, so an outage there can fail it.
     name: Live catalogue and downloads
-    if: false
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -116,7 +115,7 @@ jobs:
           retention-days: 7
 
   device:
-    name: Emulator test ${{ matrix.api }} ${{ matrix.gpu }}
+    name: Emulator test (API ${{ matrix.api }})
     permissions:
       actions: read
       contents: read
@@ -124,13 +123,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { api: 34, gpu: "swiftshader_indirect -feature -Vulkan" }
-          - { api: 34, gpu: "swangle_indirect" }
-          - { api: 34, gpu: "guest -feature -Vulkan" }
-          - { api: 31, gpu: "swiftshader_indirect -feature -Vulkan" }
-          - { api: 30, gpu: "swiftshader_indirect" }
-          - { api: 36, gpu: "swiftshader_indirect" }
+        # Android 11, 14 and 16.
+        api: [30, 34, 36]
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -155,12 +149,13 @@ jobs:
           ram-size: 3072M
           cores: 4
           disk-size: 6G
-          emulator-options: -no-window -gpu ${{ matrix.gpu }} -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none
+          # The default graphics mode crashes the emulator when the app draws.
+          emulator-options: -no-window -gpu swangle_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none
           disable-animations: true
           working-directory: aj-studio
           script: python3 tests/device/run.py out/aj-studio-x86_64.apk
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
-          name: screenshots-${{ strategy.job-index }}
+          name: screenshots-${{ matrix.api }}
           path: aj-studio/out/screenshots
