@@ -1,0 +1,78 @@
+name: AJ Studio
+
+on:
+  push:
+    paths:
+      - "aj-studio/**"
+      - ".github/workflows/aj-studio.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aj-studio-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: aj-studio
+
+jobs:
+  apk:
+    name: Build APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: aj-studio/package-lock.json
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.4
+      - name: Install packages
+        run: npm ci --no-audit --no-fund
+      - name: Create the Android project
+        run: npm run prebuild
+      - name: Build release APKs
+        env:
+          # Optional repository variable. The app also accepts a key in Settings.
+          EXPO_PUBLIC_JAMENDO_CLIENT_ID: ${{ vars.JAMENDO_CLIENT_ID }}
+        run: |
+          set -o pipefail
+          cd android
+          ./gradlew :app:assembleRelease --no-daemon --console=plain \
+            -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64 \
+            -Dorg.gradle.jvmargs="-Xmx5g -XX:MaxMetaspaceSize=1g" 2>&1 | tee ../gradle.log
+      - name: Explain a failed build
+        if: failure()
+        run: |
+          [ -f gradle.log ] || exit 0
+          grep -E '^e: |error:|ERROR:' gradle.log | sort -u | head -8 | sed 's/^/::error::/'
+          grep -A 25 'What went wrong' gradle.log | head -60 | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g;s/^/::error title=Gradle::/'
+      - name: Collect the APKs
+        run: |
+          mkdir -p out
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            cp "android/app/build/outputs/apk/release/app-$abi-release.apk" "out/aj-studio-$abi.apk"
+          done
+          ls -lh out
+          echo "::notice title=APK sizes::$(cd out && du -h --apparent-size *.apk | tr '\n' ' ')"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: aj-studio-apk
+          path: |
+            aj-studio/out/aj-studio-arm64-v8a.apk
+            aj-studio/out/aj-studio-armeabi-v7a.apk
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: aj-studio-emulator-apk
+          path: aj-studio/out/aj-studio-x86_64.apk
+          if-no-files-found: error
+          retention-days: 7
