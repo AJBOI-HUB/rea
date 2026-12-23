@@ -47,17 +47,18 @@ jobs:
         run: |
           t() { n=$1; shift; r=$(curl -s -m 25 -o /tmp/o -w '%{http_code} %{content_type} %{size_download}' "$@"); m="$m$n: $r $(head -c 40 /tmp/o | tr -cd 'a-zA-Z0-9<_: ')%0A"; }
           B='https://ccmixter.org/api/query?f=json&limit=3'
+          set +e
           U='https://ccmixter.org/api/query?f=json'
-          for v in default diginfo dig digit files info links links_by links_dl playlist playable stream upload mp3 rss_20 ids; do t "v-$v" "$U&limit=8&sort=date&dataview=$v"; grep -c download_url /tmp/o >/dev/null && m="$m   HAS_URL lic=$(grep -c license_url /tmp/o) desc=$(grep -c description /tmp/o)%0A"; done
-          F='https://ccmixter.org/content/texasradiofish/texasradiofish_-_Snow_Date.mp3'
-          t f-curl "$F" -r 0-99
-          t f-full "$F"
+          for v in default diginfo files info links links_by links_dl playable upload; do t "v-$v" "$U&limit=5&sort=date&dataview=$v"; m="$m   url=$(grep -o download_url /tmp/o | wc -l) keys=$(python3 -c 'import json;print(",".join(json.load(open("/tmp/o"),strict=False)[0]))' 2>&1 | tail -1 | head -c 500)%0A"; done
+          for l in 4 5 6 7; do t "date$l" "$U&limit=$l&sort=date"; t "date$l+" "$U&limit=$l&offset=$l&sort=date"; t "s$l" "$U&limit=$l&search=piano&search_type=all&sort=rank"; done
+          curl -s "$U&limit=3&sort=date" -o /tmp/l
+          for F in $(grep -o 'https*:[^"]*content[^"]*mp3' /tmp/l | tr -d '\\' | head -2); do
+          m="$m$F%0A"
+          t f-curl "$F"
+          t f-range -r 0-99 "$F"
           t f-app -A 'AJStudio/1.0 (Android; +https://github.com/AJBOI-HUB/rea)' "$F"
-          t f-dalvik -A 'Dalvik/2.1.0 (Linux; U; Android 14; Pixel 6)' "$F"
-          t f-browser -A 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/140 Safari/537.36' "$F"
-          t f-referer -e 'https://ccmixter.org/files/texasradiofish/71607' "$F"
-          t f-appref -A 'AJStudio/1.0 (Android)' -e 'https://ccmixter.org/files/texasradiofish/71607' "$F"
-          t robots https://ccmixter.org/robots.txt
+          t f-page -A 'AJStudio/1.0' -e 'https://ccmixter.org/' "$F"
+          done
           echo "::notice title=probe::$m"
 
   live:
