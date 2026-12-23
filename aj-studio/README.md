@@ -90,15 +90,14 @@ Internet and network state, notifications, foreground service (downloads and pla
 ### Results on 23 December 2026
 
 - TypeScript: no errors.
-- Unit tests: 56 of 56 passed.
-- Kotlin download engine on a desktop JVM: 16 of 16 passed.
-- Kotlin type check against the Android 36, Media3 1.9.1 and Expo sources: no errors. A few AndroidX classes were hand-written stand-ins.
+- Unit tests: 72 of 72 passed.
+- Kotlin download engine and song import on a desktop JVM: 20 of 20 passed.
 - Production JavaScript bundle and Android project generation: both succeeded.
-- Interface: every main screen was opened in a desktop browser with sample catalogue answers and a simulated downloader and player.
+- Interface, before song import was added: every main screen was opened in a desktop browser with sample catalogue answers and a simulated downloader and player.
 
 - GitHub Actions built the APKs.
 - Live catalogues: search, a full download matched to its published checksum, preview streams, collections, genres and Jamendo's rejection of a bad key all passed.
-- Emulators running Android 11, 14 and 16, with the real APK and real music: all nine steps passed on each ([run](https://github.com/AJBOI-HUB/rea/actions/runs/51375867295)). The test starts the app, searches, downloads a song and checks the file, confirms a preview-only track can't be saved, makes a playlist, restarts with no network, plays the saved song offline, keeps playing with the screen off, answers media keys, and shows and recovers from a failed download.
+- Emulators running Android 11, 14 and 16, with the real APK and real music: all ten steps passed on each ([run](https://github.com/AJBOI-HUB/rea/actions/runs/51399021101)). The test starts the app, searches, downloads a song and checks the file, confirms a preview-only track can't be saved, makes a playlist, adds a song through the file picker and deletes the original, restarts with no network, plays the added song offline, keeps playing with the screen off, answers media keys, and shows and recovers from a failed download.
 
 Not tested on a device: a physical phone, pausing and resuming a download by hand (covered by the Kotlin engine tests), lock-screen buttons by touch, Jamendo with a real client ID, and very long listening sessions.
 
