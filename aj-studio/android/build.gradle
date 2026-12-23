@@ -19,3 +19,15 @@ buildscript {
 }
 
 apply plugin: "com.facebook.react.rootproject"
+
+// React Native 0.76 annotates some framework APIs (e.g. CallInvokerHolderImpl)
+// with @RequiresOptIn(level = ERROR). Third-party native modules such as
+// @op-engineering/op-sqlite still call them, so opt in for every Kotlin
+// compilation in the build.
+allprojects {
+    tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
+        kotlinOptions {
+            freeCompilerArgs += ["-opt-in=com.facebook.react.common.annotations.FrameworkAPI"]
+        }
+    }
+}
