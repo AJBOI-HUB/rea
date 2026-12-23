@@ -66,6 +66,50 @@ test("a download goes from queued to completed and is recorded", async () => {
   expect(repository.history()[0]).toMatchObject({ event: "completed" });
 });
 
+const OWN = {
+  fileName: "phone-abc.mp3",
+  md5: "abc",
+  bytes: 900,
+  durationMs: 5000,
+  title: "Song",
+  artist: "Singer",
+  album: null,
+  genre: null,
+  year: null,
+  artworkFile: null,
+};
+
+test("a song added from the phone is kept once and survives a restart", async () => {
+  const { manager, repository, files, launch, count } = setUp();
+  files["phone-abc.mp3"] = 900;
+  expect(manager.addImported(OWN, "x.mp3")).toBe(true);
+  expect(manager.addImported(OWN, "copy.mp3")).toBe(false);
+  expect(repository.history().map((entry) => entry.event)).toEqual(["added"]);
+  await launch().restore();
+  expect(count()).toBe(1);
+  expect(files["phone-abc.mp3"]).toBe(900);
+  expect(repository.downloads()[0]).toMatchObject({
+    status: "completed",
+    track: { id: "phone:abc", source: "phone", title: "Song" },
+  });
+});
+
+test("a lost added song is reported, never downloaded, and can be added again", async () => {
+  const { manager, repository, requests, launch } = setUp();
+  manager.addImported(OWN, "x.mp3");
+  const next = launch();
+  await next.restore();
+  expect(repository.downloads()[0]).toMatchObject({
+    status: "failed",
+    errorMessage: "The file is no longer on this phone. Add it again.",
+  });
+  await next.resume("phone:abc");
+  expect(await next.start(repository.downloads()[0]!.track)).toBe("blocked");
+  expect(requests).toHaveLength(0);
+  expect(next.addImported(OWN, "x.mp3")).toBe(true);
+  expect(repository.downloads()[0]).toMatchObject({ status: "completed" });
+});
+
 test("preview-only tracks never reach the downloader", async () => {
   const { manager, requests, count } = setUp();
   expect(await manager.start(previewTrack("a"))).toBe("blocked");

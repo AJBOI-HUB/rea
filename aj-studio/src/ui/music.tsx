@@ -29,6 +29,8 @@ export function artworkFor(track: Track): string | null {
 export function DownloadButton({ track }: { track: Track }) {
   const record = useDownloads((state) => state.records[track.id]);
   if (!record && downloadBlocker(track)) {
+    // A song from the listener's own files that has since been deleted.
+    if (track.source === "phone") return null;
     return (
       <View style={styles.previewTag}>
         <Text style={styles.previewText}>Preview</Text>

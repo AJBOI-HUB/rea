@@ -44,8 +44,17 @@ export function TrackScreen({
   }
   const blocker = downloadBlocker(track);
   const { licence } = track;
+  // Added from the listener's own files, so no catalogue stands behind it.
+  const own = track.source === "phone";
   const saved = record?.status === "completed";
   const bytes = saved ? record.bytes : track.sizeBytes;
+  const catalogueFacts: [string, string][] = [
+    ["Preview", track.streamUrl ? "Available" : "Not available"],
+    [
+      "Download",
+      saved ? "Saved on this phone" : blocker ? "Not permitted" : "Available",
+    ],
+  ];
   const facts: [string, string][] = [
     ["Artist", track.artist],
     ["Album", track.album ?? "Single"],
@@ -57,11 +66,7 @@ export function TrackScreen({
       `${track.fileExtension.toUpperCase()}${bytes ? `, ${formatBytes(bytes)}` : ""}`,
     ],
     ["Source", SOURCE_NAMES[track.source]],
-    ["Preview", track.streamUrl ? "Available" : "Not available"],
-    [
-      "Download",
-      saved ? "Saved on this phone" : blocker ? "Not permitted" : "Available",
-    ],
+    ...(own ? [] : catalogueFacts),
   ];
 
   return (
@@ -98,15 +103,17 @@ export function TrackScreen({
             onPress={() => void player.playTracks([track])}
             style={styles.flex}
           />
-          <Button
-            label={saved ? "Saved" : "Download"}
-            icon={saved ? "checkmark" : "arrow-down"}
-            tone="quiet"
-            testID="track-download"
-            disabled={blocker !== null || record !== undefined}
-            onPress={() => void download(track)}
-            style={styles.flex}
-          />
+          {!own && (
+            <Button
+              label={saved ? "Saved" : "Download"}
+              icon={saved ? "checkmark" : "arrow-down"}
+              tone="quiet"
+              testID="track-download"
+              disabled={blocker !== null || record !== undefined}
+              onPress={() => void download(track)}
+              style={styles.flex}
+            />
+          )}
         </View>
         <Button
           label="Add to playlist"
@@ -114,41 +121,46 @@ export function TrackScreen({
           tone="quiet"
           onPress={() => openDialog({ kind: "addToPlaylist", tracks: [track] })}
         />
-        {blocker && (
+        {blocker && !(own && saved) && (
           <View style={styles.blocker} testID="preview-only">
-            <Icon name="lock-closed-outline" colour={colours.amber} />
+            <Icon
+              name={own ? "folder-open-outline" : "lock-closed-outline"}
+              colour={colours.amber}
+            />
             <Text style={styles.flex}>{blocker}</Text>
           </View>
         )}
-        <View>
-          <Text variant="heading" style={styles.heading}>
-            Licence
-          </Text>
-          <Text variant="item">{licence.name}</Text>
-          {licenceTerms(licence, track.access === "download").map((term) => (
-            <Text key={term} style={styles.term}>
-              {term}
+        {!own && (
+          <View>
+            <Text variant="heading" style={styles.heading}>
+              Licence
             </Text>
-          ))}
-          <Text variant="detail" style={styles.credit} selectable>
-            {track.attribution}
-          </Text>
-          <View style={styles.links}>
-            <Button
-              label="Share credit"
-              icon="share-social-outline"
-              tone="quiet"
-              onPress={() => void Share.share({ message: track.attribution })}
-            />
-            {licence.url && (
+            <Text variant="item">{licence.name}</Text>
+            {licenceTerms(licence, track.access === "download").map((term) => (
+              <Text key={term} style={styles.term}>
+                {term}
+              </Text>
+            ))}
+            <Text variant="detail" style={styles.credit} selectable>
+              {track.attribution}
+            </Text>
+            <View style={styles.links}>
               <Button
-                label="Read licence"
+                label="Share credit"
+                icon="share-social-outline"
                 tone="quiet"
-                onPress={() => void Linking.openURL(licence.url!)}
+                onPress={() => void Share.share({ message: track.attribution })}
               />
-            )}
+              {licence.url && (
+                <Button
+                  label="Read licence"
+                  tone="quiet"
+                  onPress={() => void Linking.openURL(licence.url!)}
+                />
+              )}
+            </View>
           </View>
-        </View>
+        )}
         <View>
           <Text variant="heading" style={styles.heading}>
             Details
@@ -176,12 +188,14 @@ export function TrackScreen({
               }
             />
           )}
-          <Button
-            label={`Open on ${SOURCE_NAMES[track.source]}`}
-            icon="open-outline"
-            tone="quiet"
-            onPress={() => void Linking.openURL(track.sourceUrl)}
-          />
+          {!own && (
+            <Button
+              label={`Open on ${SOURCE_NAMES[track.source]}`}
+              icon="open-outline"
+              tone="quiet"
+              onPress={() => void Linking.openURL(track.sourceUrl)}
+            />
+          )}
         </View>
       </ScrollView>
     </DetailScreen>

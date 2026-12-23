@@ -68,7 +68,7 @@ const ERRORS: Record<string, string> = {
   network:
     "This track isn't downloaded and the connection dropped. Play a downloaded track or go online.",
   unavailable: "The source isn't serving this track right now.",
-  missing_file: "The file is no longer on this phone. Download it again.",
+  missing_file: "The file is no longer on this phone.",
   unsupported: "This phone can't play this audio file.",
   unknown: "This track couldn't be played.",
 };

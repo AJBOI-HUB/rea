@@ -3,10 +3,23 @@ import { FlatList, Pressable, StyleSheet, View } from "react-native";
 
 import { deleteDownloads, storageInfo } from "../app/services";
 import { openDialog, useDownloads } from "../app/stores";
+import type { Track } from "../domain/types";
 import { Button, Icon, Message, ProgressBar, Text } from "../ui/base";
 import { formatBytes, formatDate, plural } from "../ui/format";
 import { DetailScreen } from "../ui/Screen";
 import { colours, GUTTER } from "../ui/theme";
+
+function afterDeleting(tracks: Track[]): string {
+  const own = tracks.filter((track) => track.source === "phone").length;
+  return [
+    own < tracks.length &&
+      "Downloaded songs need the internet to download again.",
+    own > 0 &&
+      "For songs you added yourself, the original files aren't touched.",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
 
 export function StorageScreen() {
   const records = useDownloads((state) => state.records);
@@ -35,8 +48,8 @@ export function StorageScreen() {
   const confirmDelete = () =>
     openDialog({
       kind: "confirm",
-      title: `Delete ${plural(chosen.length, "download")}?`,
-      body: `This frees ${formatBytes(chosenBytes)}. You'll need the internet to download ${chosen.length === 1 ? "it" : "them"} again.`,
+      title: `Delete ${plural(chosen.length, "song")}?`,
+      body: `This frees ${formatBytes(chosenBytes)}. ${afterDeleting(chosen.map((record) => record.track))}`,
       action: "Delete",
       onConfirm: () => {
         setSelected(new Set());
@@ -72,7 +85,7 @@ export function StorageScreen() {
               {formatBytes(used)}
             </Text>
             <Text style={{ color: colours.muted }}>
-              {plural(files.length, "downloaded track")}
+              {plural(files.length, "saved track")}
               {space && `, ${formatBytes(space.freeBytes)} free on this phone`}
             </Text>
             {space && (
@@ -86,7 +99,7 @@ export function StorageScreen() {
         ListEmptyComponent={
           <Message
             icon="server-outline"
-            title="No downloads to manage"
+            title="No songs to manage"
             body="File sizes appear here once you save some music."
           />
         }

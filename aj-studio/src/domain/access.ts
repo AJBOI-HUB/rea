@@ -4,6 +4,7 @@ const DOWNLOAD_HOSTS: Record<SourceId, RegExp | null> = {
   archive: /(^|\.)archive\.org$/,
   jamendo: /(^|\.)jamendo\.com$/,
   openverse: null,
+  phone: null,
 };
 
 /** Why a track can't be downloaded, or null when it can. */

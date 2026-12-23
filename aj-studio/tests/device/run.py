@@ -195,6 +195,44 @@ def playlist_is_made():
     assert device(text="Road trip").wait(timeout=10)
 
 
+def pick(name):
+    """Chooses a file in Android's own file picker."""
+    tap("import-songs")
+    wait("the file picker", lambda: device.app_current()["package"] != PACKAGE, 30)
+    entry = device(textContains=name)
+    if not entry.wait(timeout=15):
+        device(description="Show roots").click()
+        time.sleep(1.5)
+        device(text="Downloads", packageName=entry_package()).click()
+        assert entry.wait(timeout=20), "the song is not in the file picker"
+    entry.click()
+    view("tab-Downloads", 60)
+    time.sleep(3)
+
+
+def entry_package():
+    return device.app_current()["package"]
+
+
+def adds_song_from_phone():
+    source = f"{MUSIC}/{music_files()[0]}"
+    copy = "/sdcard/Download/Picked song.mp3"
+    # One extra byte makes it a different file from the download.
+    shell(f"cp {source} '{copy}' && echo x >> '{copy}'", check=True)
+    shell("content call --uri content://media --method scan_volume --arg external_primary")
+    expected = shell(f"md5sum '{copy}'").split()[0]
+    tap("tab-Downloads")
+    pick("Picked song")
+    wait("the added song", lambda: f"phone-{expected}.mp3" in music_files(), 60)
+    assert device(textContains="Added from phone").wait(timeout=20)
+    pick("Picked song")
+    names = music_files()
+    assert len([name for name in names if name.startswith("phone-")]) == 1, names
+    # Everything after this plays the app's copy, not the original.
+    shell(f"rm '{copy}'", check=True)
+    return "copied once, original then deleted"
+
+
 def survives_restart_offline():
     network(False)
     shell(f"am force-stop {PACKAGE}")
@@ -207,7 +245,9 @@ def survives_restart_offline():
 
 def plays_offline():
     tap("tab-Downloads")
-    tap("track-row")
+    first = view("track-row")
+    assert first.child(textContains="Added from phone").exists, "the added song is not first"
+    first.click()
     wait("sound", lambda: session().startswith("PLAYING") and sounding(), 30)
     tap("open-player")
     before = seconds_played()
@@ -267,6 +307,7 @@ STEPS = [
     track_downloads,
     preview_cannot_download,
     playlist_is_made,
+    adds_song_from_phone,
     survives_restart_offline,
     plays_offline,
     plays_in_background,

@@ -139,7 +139,7 @@ function TrackMenu({
       </View>
       <MenuItem
         icon="information-circle-outline"
-        label="Details and licence"
+        label={track.source === "phone" ? "Details" : "Details and licence"}
         testID="menu-details"
         onPress={() => {
           repository.saveTrack(track);
@@ -195,15 +195,23 @@ function TrackMenu({
       {record?.status === "completed" && (
         <MenuItem
           icon="trash-outline"
-          label="Delete download"
+          label={track.source === "phone" ? "Remove song" : "Delete download"}
           danger
           testID="menu-delete"
           onPress={() =>
             openDialog({
               kind: "confirm",
-              title: "Delete this download?",
-              body: `“${track.title}” will be removed from this phone. You'll need the internet to download it again.`,
-              action: "Delete download",
+              ...(track.source === "phone"
+                ? {
+                    title: "Remove this song?",
+                    body: `“${track.title}” will be removed from AJ Studio. The original file on this phone isn't touched.`,
+                    action: "Remove song",
+                  }
+                : {
+                    title: "Delete this download?",
+                    body: `“${track.title}” will be removed from this phone. You'll need the internet to download it again.`,
+                    action: "Delete download",
+                  }),
               onConfirm: () => void deleteDownloads([track.id]),
             })
           }

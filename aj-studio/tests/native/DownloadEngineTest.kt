@@ -77,6 +77,43 @@ private fun send(exchange: HttpExchange, from: Int = 0, until: Int = song.size, 
 private fun offsetOf(exchange: HttpExchange) =
   exchange.requestHeaders.getFirst("Range")?.removePrefix("bytes=")?.removeSuffix("-")?.toInt() ?: 0
 
+private fun importTests() {
+  val phone = Context(File(folder, "phone"))
+  val music = MusicFiles.directory(phone)
+  val file = byteArrayOf(0xFF.toByte(), 0xFB.toByte()) + ByteArray(600_000) + "TAGS:7=Song;2=Singer;0=cover".toByteArray()
+  val hash = MessageDigest.getInstance("MD5").digest(file).joinToString("") { "%02x".format(it) }
+
+  test("adds a picked song with its tags and cover") {
+    val result = MusicImporter.add(phone, "My Song.MP3") { file.inputStream() }
+    val name = "phone-$hash.mp3"
+    check("result was $result", result["fileName"] == name && result["md5"] == hash)
+    check("tags", result["title"] == "Song" && result["artist"] == "Singer" && result["album"] == null)
+    check("saved bytes", File(music, name).readBytes().contentEquals(file))
+    check("cover", File(music, result["artworkFile"] as String).readText() == "cover")
+  }
+
+  test("adding the same song again keeps one copy") {
+    val result = MusicImporter.add(phone, "other name.mp3") { file.inputStream() }
+    check("result was $result", result["fileName"] == "phone-$hash.mp3")
+    check("files", music.list()!!.size == 2)
+  }
+
+  test("refuses files it can't use and leaves nothing behind") {
+    fun code(open: () -> java.io.InputStream?) = MusicImporter.add(phone, "x.mp3", open)["errorCode"]
+    check("not audio", code { "hello".byteInputStream() } == "unsupported")
+    check("gone", code { null } == "unreadable")
+    check("no access", code { throw SecurityException() } == "unreadable")
+    check("read error", code { throw java.io.IOException("lost") } == "unreadable")
+    check("full", code { throw java.io.IOException("write failed: ENOSPC") } == "no_space")
+    check("files", music.list()!!.size == 2)
+  }
+
+  test("ignores an unsafe file ending") {
+    val result = MusicImporter.add(phone, "song.mp3/../../x") { (file + 1).inputStream() }
+    check("result was $result", Regex("phone-[0-9a-f]{32}\\.mp3").matches(result["fileName"] as String))
+  }
+}
+
 private fun waitFor(what: String, seconds: Int = 40, ready: () -> Boolean) {
   val until = System.currentTimeMillis() + seconds * 1000
   while (!ready()) {
@@ -274,6 +311,8 @@ fun main(args: Array<String>) {
     DownloadEngine.enqueue(spec(id, url = "https://localhost:1/$id"))
     checkFailed(id, "network")
   }
+
+  importTests()
 
   folder.deleteRecursively()
   println("$passed passed, $failed failed")

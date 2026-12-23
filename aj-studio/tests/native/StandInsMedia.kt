@@ -27,3 +27,25 @@ class MediaExtractor {
   fun getTrackFormat(index: Int) = MediaFormat()
   fun release() {}
 }
+
+/** Song tags, read from the text after "TAGS:" in the file. */
+class MediaMetadataRetriever {
+  private var tags = emptyMap<Int, String>()
+  val embeddedPicture: ByteArray? get() = tags[0]?.toByteArray()
+
+  fun setDataSource(path: String) {
+    val text = File(path).readText(Charsets.ISO_8859_1).substringAfter("TAGS:", "")
+    tags = text.split(";").filter { "=" in it }.associate { it.substringBefore("=").toInt() to it.substringAfter("=") }
+  }
+
+  fun extractMetadata(key: Int): String? = tags[key]
+  fun release() {}
+
+  companion object {
+    const val METADATA_KEY_ALBUM = 1
+    const val METADATA_KEY_ARTIST = 2
+    const val METADATA_KEY_GENRE = 6
+    const val METADATA_KEY_TITLE = 7
+    const val METADATA_KEY_YEAR = 8
+  }
+}

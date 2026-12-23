@@ -1,9 +1,10 @@
-export type SourceId = "archive" | "jamendo" | "openverse";
+export type SourceId = "archive" | "jamendo" | "openverse" | "phone";
 
 export const SOURCE_NAMES: Record<SourceId, string> = {
   archive: "Internet Archive",
   jamendo: "Jamendo",
   openverse: "Openverse",
+  phone: "Added from phone",
 };
 
 export type Licence = {

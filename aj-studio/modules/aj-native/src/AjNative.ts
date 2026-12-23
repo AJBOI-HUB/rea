@@ -62,6 +62,21 @@ export type NativeDownloadRequest = {
   artworkUrl: string | null;
 };
 
+/** Either what was saved, or the reason nothing was. */
+export type NativeImportResult = {
+  errorCode?: "unreadable" | "unsupported" | "no_space";
+  fileName?: string;
+  md5?: string;
+  bytes?: number;
+  durationMs?: number;
+  title?: string | null;
+  artist?: string | null;
+  album?: string | null;
+  genre?: string | null;
+  year?: string | null;
+  artworkFile?: string | null;
+};
+
 type Events = {
   onDownload: (event: NativeDownloadEvent) => void;
   onPlayer: (event: NativePlayerEvent) => void;
@@ -77,6 +92,8 @@ declare class AjNativeModule extends NativeModule<Events> {
   listFiles(): Promise<Record<string, number>>;
   probeFile(name: string): Promise<number | null>;
   deleteFiles(names: string[]): Promise<void>;
+  /** Copies a picked song into the app and reads its tags. */
+  importFile(uri: string, displayName: string): Promise<NativeImportResult>;
   storageInfo(): Promise<{ freeBytes: number; totalBytes: number }>;
 
   getPlayer(): Promise<NativePlayerState>;

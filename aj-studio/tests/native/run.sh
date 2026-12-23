@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs the real Kotlin DownloadEngine on a desktop JVM against a local HTTPS
+# Runs the real Kotlin DownloadEngine and MusicImporter on a desktop JVM against a local HTTPS
 # server. Needs only python3, pip and openssl: the Java runtime and the Kotlin
 # compiler come from PyPI, so no Android SDK is involved.
 set -euo pipefail
@@ -32,6 +32,6 @@ engine=modules/aj-native/android/src/main/java/com/ajstudio/core
 "$java" --enable-native-access=ALL-UNNAMED -cp "$compiler:$library" \
   org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -nowarn -no-stdlib -no-reflect \
   -jdk-home "$PWD/$work/jdk4py/java-runtime" -jvm-target 17 -cp "$library" \
-  -d "$work/classes" tests/native/*.kt "$engine"/{DownloadEngine,MusicFiles}.kt
+  -d "$work/classes" tests/native/*.kt "$engine"/{DownloadEngine,MusicFiles,MusicImporter}.kt
 
 "$java" -cp "$work/classes:$library" com.ajstudio.core.DownloadEngineTestKt "$work/key.p12"

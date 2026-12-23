@@ -10,7 +10,7 @@ import {
 } from "react-native";
 
 import { catalog, player, repository } from "../app/services";
-import { useConnection } from "../app/stores";
+import { useConnection, useDownloads } from "../app/stores";
 import type { Availability } from "../catalog/catalog";
 import { genreById, GENRES } from "../domain/genres";
 import type { Release, Track } from "../domain/types";
@@ -21,6 +21,7 @@ import {
   IconButton,
   Loading,
   Message,
+  SectionTitle,
   Text,
   type IconName,
 } from "../ui/base";
@@ -305,6 +306,18 @@ function Results({
     ),
   );
   const { tracks, releases } = page;
+  // Songs the listener added themselves aren't in any catalogue.
+  const records = useDownloads((state) => state.records);
+  const own =
+    view === "songs"
+      ? repository
+          .searchSaved(query, 200)
+          .filter(
+            ({ id, source }) =>
+              source === "phone" && records[id]?.status === "completed",
+          )
+          .slice(0, 10)
+      : [];
 
   const artists = [
     ...new Map(
@@ -328,25 +341,40 @@ function Results({
   ];
 
   const header = (
-    <View style={styles.views}>
-      {VIEWS.map((option) => (
-        <Pressable
-          key={option.id}
-          accessibilityRole="tab"
-          accessibilityState={{ selected: view === option.id }}
-          testID={`view-${option.id}`}
-          onPress={() => setView(option.id)}
-          style={[styles.view, view === option.id && styles.viewSelected]}
-        >
-          <Text
-            variant="item"
-            style={view !== option.id && { color: colours.muted }}
+    <>
+      <View style={styles.views}>
+        {VIEWS.map((option) => (
+          <Pressable
+            key={option.id}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: view === option.id }}
+            testID={`view-${option.id}`}
+            onPress={() => setView(option.id)}
+            style={[styles.view, view === option.id && styles.viewSelected]}
           >
-            {option.label}
-          </Text>
-        </Pressable>
-      ))}
-    </View>
+            <Text
+              variant="item"
+              style={view !== option.id && { color: colours.muted }}
+            >
+              {option.label}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+      {own.length > 0 && (
+        <View testID="own-results">
+          <SectionTitle title="On this phone" />
+          {own.map((track, index) => (
+            <TrackRow
+              key={track.id}
+              track={track}
+              onPress={() => void player.playTracks(own, index)}
+            />
+          ))}
+          {tracks.length > 0 && <SectionTitle title="From the catalogues" />}
+        </View>
+      )}
+    </>
   );
 
   const failed = page.notices.length > 0;
@@ -365,37 +393,38 @@ function Results({
     )
   );
 
-  const empty = page.loading ? undefined : offline ? (
-    <Message
-      icon="cloud-offline-outline"
-      title="You're offline"
-      body="Search needs the internet. Your downloads are in the Downloads tab."
-    />
-  ) : failed ? (
-    <Message
-      icon="alert-circle-outline"
-      title="The search didn't finish"
-      body="A catalogue didn't answer, so there may be more to find."
-    />
-  ) : view === "songs" && releases.length > 0 ? (
-    <Message
-      icon="albums-outline"
-      title="No songs by that name"
-      body="Some albums match, though."
-      action="See albums"
-      onAction={() => setView("albums")}
-    />
-  ) : (
-    <Message
-      icon="musical-notes-outline"
-      title="Nothing found"
-      body={
-        availability === "download"
-          ? "The connected catalogues hold openly licensed music, so many well-known songs aren't here. Try a genre, a mood or fewer words."
-          : "Try fewer words, or a different filter."
-      }
-    />
-  );
+  const empty =
+    page.loading || own.length > 0 ? undefined : offline ? (
+      <Message
+        icon="cloud-offline-outline"
+        title="You're offline"
+        body="Search needs the internet. Your downloads are in the Downloads tab."
+      />
+    ) : failed ? (
+      <Message
+        icon="alert-circle-outline"
+        title="The search didn't finish"
+        body="A catalogue didn't answer, so there may be more to find."
+      />
+    ) : view === "songs" && releases.length > 0 ? (
+      <Message
+        icon="albums-outline"
+        title="No songs by that name"
+        body="Some albums match, though."
+        action="See albums"
+        onAction={() => setView("albums")}
+      />
+    ) : (
+      <Message
+        icon="musical-notes-outline"
+        title="Nothing found"
+        body={
+          availability === "download"
+            ? "The connected catalogues hold openly licensed music, so many well-known songs aren't here. Try a genre, a mood or fewer words."
+            : "Try fewer words, or a different filter."
+        }
+      />
+    );
 
   const shared = {
     ListHeaderComponent: header,

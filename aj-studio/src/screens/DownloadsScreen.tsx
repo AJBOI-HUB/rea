@@ -5,11 +5,12 @@ import { FlatList, Pressable, StyleSheet, View } from "react-native";
 import {
   cancelDownload,
   deleteDownloads,
+  importSongs,
   pauseDownload,
   player,
   resumeDownload,
 } from "../app/services";
-import { useDownloads } from "../app/stores";
+import { useDownloads, useImport } from "../app/stores";
 import type { DownloadRecord } from "../db/repository";
 import {
   Artwork,
@@ -37,17 +38,26 @@ export function DownloadsScreen() {
     .filter((record) => record.status === "completed")
     .sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0));
   const tracks = finished.map((record) => record.track);
+  const importing = useImport((state) => state.progress);
   const used = finished.reduce((total, record) => total + record.bytes, 0);
 
   return (
     <TabScreen
       title="Downloads"
       action={
-        <IconButton
-          icon="time-outline"
-          label="Download history"
-          onPress={() => navigation.navigate("History")}
-        />
+        <>
+          <IconButton
+            icon="folder-open-outline"
+            label="Add songs from this phone"
+            testID="import-songs"
+            onPress={() => void importSongs()}
+          />
+          <IconButton
+            icon="time-outline"
+            label="Download history"
+            onPress={() => navigation.navigate("History")}
+          />
+        </>
       }
     >
       <FlatList
@@ -65,6 +75,17 @@ export function DownloadsScreen() {
         contentContainerStyle={styles.content}
         ListHeaderComponent={
           <>
+            {importing && (
+              <View style={styles.importing} testID="importing">
+                <Text>
+                  Adding your songs, {importing.done} of {importing.total}
+                </Text>
+                <ProgressBar
+                  value={importing.done / importing.total}
+                  style={styles.progress}
+                />
+              </View>
+            )}
             {unfinished.map((record) => (
               <Unfinished key={record.track.id} record={record} />
             ))}
@@ -101,14 +122,25 @@ export function DownloadsScreen() {
           </>
         }
         ListEmptyComponent={
-          unfinished.length > 0 ? undefined : (
-            <Message
-              icon="arrow-down-circle-outline"
-              title="Nothing saved yet"
-              body="Tap the download arrow beside a track and it will play here without data or Wi-Fi."
-              action="Find music"
-              onAction={() => navigation.navigate("Tabs", { screen: "Search" })}
-            />
+          unfinished.length > 0 || importing ? undefined : (
+            <>
+              <Message
+                icon="arrow-down-circle-outline"
+                title="Nothing saved yet"
+                body="Download a track, or add songs you already have on this phone. Either way it plays here without data or Wi-Fi."
+                action="Find music"
+                onAction={() =>
+                  navigation.navigate("Tabs", { screen: "Search" })
+                }
+              />
+              <Button
+                label="Add songs from this phone"
+                icon="folder-open-outline"
+                tone="quiet"
+                onPress={() => void importSongs()}
+                style={styles.addButton}
+              />
+            </>
           )
         }
       />
@@ -171,7 +203,7 @@ const Unfinished = memo(function Unfinished({
           onPress={() => void pauseDownload(track.id)}
         />
       )}
-      {(status === "paused" || failed) && (
+      {(status === "paused" || (failed && track.source !== "phone")) && (
         <IconButton
           icon={failed ? "refresh" : "play"}
           label={failed ? "Retry download" : "Resume download"}
@@ -214,4 +246,6 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   progress: { marginTop: 8 },
+  importing: { paddingHorizontal: GUTTER, paddingVertical: 12 },
+  addButton: { alignSelf: "center" },
 });

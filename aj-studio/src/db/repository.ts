@@ -23,7 +23,12 @@ export type DownloadRecord = {
   completedAt: number | null;
 };
 
-export type HistoryEvent = "completed" | "failed" | "cancelled" | "deleted";
+export type HistoryEvent =
+  | "completed"
+  | "added"
+  | "failed"
+  | "cancelled"
+  | "deleted";
 
 export type HistoryEntry = {
   id: number;

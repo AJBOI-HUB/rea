@@ -308,6 +308,11 @@ const EVENTS: Record<
     label: "Downloaded",
     colour: colours.success,
   },
+  added: {
+    icon: "folder-open-outline",
+    label: "Added from phone",
+    colour: colours.success,
+  },
   failed: {
     icon: "alert-circle-outline",
     label: "Failed",

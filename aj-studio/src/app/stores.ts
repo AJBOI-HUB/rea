@@ -27,6 +27,11 @@ export const useConnection = create<{ connection: Connection }>(() => ({
   connection: "wifi",
 }));
 
+/** How far the current import has got, or null when none is running. */
+export const useImport = create<{
+  progress: { done: number; total: number } | null;
+}>(() => ({ progress: null }));
+
 export type Dialog =
   | { kind: "track"; track: Track; playlistId?: number }
   | { kind: "addToPlaylist"; tracks: Track[] }

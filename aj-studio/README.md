@@ -44,6 +44,12 @@ ccMixter was tried and left out. Its search API is open, but its server refuses 
 
 These catalogues hold independent music. Well-known commercial songs won't be there, and Amapiano is close to absent, so that page also shows related South African styles under their own heading.
 
+### Add songs you already have
+
+Tap the folder button on **Downloads**, or **Library → Add songs from this phone**, and pick audio files. Press and hold the first one to pick several. AJ Studio copies each song into its own folder, so it still plays if the original is moved or deleted, and works with playlists, favourites, search and offline playback. Removing it from the app never touches the original.
+
+Android's own file picker is used, so the app only sees the files you choose. A copy takes the same space again.
+
 ### Add Jamendo
 
 1. Create a free app at [devportal.jamendo.com](https://devportal.jamendo.com/) and copy its client ID.
@@ -53,15 +59,15 @@ To build an ID into the APK, add a repository variable named `JAMENDO_CLIENT_ID`
 
 ## How it works
 
-| Folder                       | Purpose                                                               |
-| ---------------------------- | --------------------------------------------------------------------- |
-| `modules/aj-native/android/` | Kotlin download engine, foreground service and Media3 player          |
-| `src/catalog/`               | One client per source, and the combined search                        |
-| `src/domain/`                | Licence rules and the check that decides if a track may be downloaded |
-| `src/db/`                    | SQLite schema and every query                                         |
-| `src/downloads/`             | Download records, duplicates, Wi-Fi rule, recovery after a restart    |
-| `src/player/`                | Queue, and choosing the local file over the stream                    |
-| `src/screens/`, `src/ui/`    | Interface                                                             |
+| Folder                       | Purpose                                                                |
+| ---------------------------- | ---------------------------------------------------------------------- |
+| `modules/aj-native/android/` | Kotlin download engine, song import, foreground service, Media3 player |
+| `src/catalog/`               | One client per source, and the combined search                         |
+| `src/domain/`                | Licence rules and the check that decides if a track may be downloaded  |
+| `src/db/`                    | SQLite schema and every query                                          |
+| `src/downloads/`             | Download records, duplicates, Wi-Fi rule, recovery after a restart     |
+| `src/player/`                | Queue, and choosing the local file over the stream                     |
+| `src/screens/`, `src/ui/`    | Interface                                                              |
 
 A download is marked complete only after its size, its checksum (when the source publishes one) and its audio have been checked on disk. Two run at a time. Interrupted files continue from the same byte when the server supports it.
 
@@ -69,7 +75,7 @@ Music is stored in the app's private folder. Uninstalling the app deletes it.
 
 ### Permissions
 
-Internet and network state, notifications, foreground service (downloads and playback), and wake lock. The app doesn't ask for access to your files, contacts, location or microphone.
+Internet and network state, notifications, foreground service (downloads and playback), and wake lock. The app doesn't ask for access to your files (it only gets the songs you pick), contacts, location or microphone.
 
 ## Tests
 

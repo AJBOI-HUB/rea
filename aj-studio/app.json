@@ -2,7 +2,7 @@
   "expo": {
     "name": "AJ Studio",
     "slug": "aj-studio",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "scheme": "ajstudio",
     "platforms": ["android"],
     "orientation": "portrait",
@@ -10,7 +10,7 @@
     "icon": "./assets/icon.png",
     "android": {
       "package": "com.ajstudio.music",
-      "versionCode": 1,
+      "versionCode": 2,
       "allowBackup": false,
       "adaptiveIcon": {
         "backgroundColor": "#0B0A09",

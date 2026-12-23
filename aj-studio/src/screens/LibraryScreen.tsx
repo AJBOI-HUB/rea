@@ -1,6 +1,7 @@
 import { useNavigation } from "@react-navigation/native";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 
+import { importSongs } from "../app/services";
 import { openDialog, useDownloads, useLibrary } from "../app/stores";
 import type { Playlist } from "../db/repository";
 import {
@@ -44,7 +45,7 @@ export function LibraryScreen() {
       <ScrollView contentContainerStyle={styles.content}>
         <Entry
           icon="arrow-down-circle-outline"
-          label="Downloaded songs"
+          label="Songs on this phone"
           count={downloaded.length}
           onPress={() => navigation.navigate("Tabs", { screen: "Downloads" })}
         />
@@ -76,6 +77,15 @@ export function LibraryScreen() {
           icon="receipt-outline"
           label="Download history"
           onPress={() => navigation.navigate("History")}
+        />
+        <Entry
+          icon="folder-open-outline"
+          label="Add songs from this phone"
+          onPress={() => {
+            // The Downloads tab shows progress and then the songs.
+            navigation.navigate("Tabs", { screen: "Downloads" });
+            void importSongs();
+          }}
         />
         <SectionTitle title="Playlists" />
         {playlists.length === 0 ? (

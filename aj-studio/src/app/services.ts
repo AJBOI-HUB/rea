@@ -1,19 +1,23 @@
+import * as DocumentPicker from "expo-document-picker";
 import * as Network from "expo-network";
 import * as SecureStore from "expo-secure-store";
 import { AppState, PermissionsAndroid, Platform } from "react-native";
 
-import AjNative from "../../modules/aj-native";
+import AjNative, { type NativeImportResult } from "../../modules/aj-native";
 import { Catalog } from "../catalog/catalog";
 import { openAppDatabase } from "../db/expoDatabase";
 import { Repository } from "../db/repository";
 import { downloadBlocker } from "../domain/access";
+import type { ImportedFile } from "../domain/imported";
 import type { Track } from "../domain/types";
 import { DownloadManager, type Connection } from "../downloads/manager";
 import { PlayerController } from "../player/controller";
+import { plural } from "../ui/format";
 import {
   showToast,
   useConnection,
   useDownloads,
+  useImport,
   useLibrary,
   usePlayer,
   useSettings,
@@ -157,6 +161,75 @@ export async function downloadAll(tracks: Track[]): Promise<void> {
   );
 }
 
+const IMPORT_ERRORS: Record<string, string> = {
+  unreadable: "couldn't be opened",
+  unsupported: "isn't audio this phone can play",
+  no_space: "doesn't fit. Free up some storage and try again",
+};
+
+/** Lets the listener pick songs already on the phone and keeps a copy of each. */
+export async function importSongs(): Promise<void> {
+  if (useImport.getState().progress) return;
+  const picked = await DocumentPicker.getDocumentAsync({
+    type: "audio/*",
+    multiple: true,
+    copyToCacheDirectory: false,
+  }).catch(() => null);
+  if (!picked) {
+    showToast("This phone's file picker couldn't be opened.");
+    return;
+  }
+  if (picked.canceled) return;
+  const files = picked.assets;
+  let added = 0;
+  let existing = 0;
+  let failure: { name: string; code: string } | null = null;
+  let failed = 0;
+  useImport.setState({ progress: { done: 0, total: files.length } });
+  try {
+    // Restoring clears files it doesn't know, so it has to finish first.
+    await startServices();
+    for (const [index, file] of files.entries()) {
+      const result = await AjNative.importFile(file.uri, file.name).catch(
+        () => ({ errorCode: "unreadable" as const }),
+      );
+      if (result.errorCode) {
+        failed++;
+        failure ??= { name: file.name, code: result.errorCode };
+        if (result.errorCode === "no_space") break;
+      } else if (manager.addImported(asImported(result), file.name)) added++;
+      else existing++;
+      useImport.setState({
+        progress: { done: index + 1, total: files.length },
+      });
+    }
+  } finally {
+    useImport.setState({ progress: null });
+    refreshLibrary();
+  }
+  const parts: string[] = [];
+  if (added > 0) parts.push(`Added ${plural(added, "song")}.`);
+  if (existing > 0) parts.push(`${existing} already here.`);
+  if (failure) {
+    parts.push(`“${failure.name}” ${IMPORT_ERRORS[failure.code]}.`);
+    if (failed > 1) parts.push(`${failed - 1} more failed.`);
+  }
+  showToast(parts.join(" "));
+}
+
+const asImported = (result: NativeImportResult): ImportedFile => ({
+  fileName: result.fileName!,
+  md5: result.md5!,
+  bytes: result.bytes!,
+  durationMs: result.durationMs ?? 0,
+  title: result.title ?? null,
+  artist: result.artist ?? null,
+  album: result.album ?? null,
+  genre: result.genre ?? null,
+  year: result.year ?? null,
+  artworkFile: result.artworkFile ?? null,
+});
+
 export const pauseDownload = (id: string) => manager.pause(id);
 export const resumeDownload = (id: string) => manager.resume(id);
 export const cancelDownload = (id: string) => manager.cancel(id);
@@ -165,7 +238,7 @@ export async function deleteDownloads(ids: string[]): Promise<void> {
   await player.forget(ids);
   await manager.remove(ids);
   refreshLibrary();
-  showToast(ids.length === 1 ? "Download deleted" : `${ids.length} deleted`);
+  showToast(ids.length === 1 ? "Deleted" : `${ids.length} deleted`);
 }
 
 export function toggleFavourite(track: Track): void {

@@ -1,5 +1,6 @@
 package com.ajstudio.core
 
+import android.net.Uri
 import androidx.media3.common.Player
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.exception.Exceptions
@@ -7,6 +8,7 @@ import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import expo.modules.kotlin.records.Field
 import expo.modules.kotlin.records.Record
+import kotlin.concurrent.thread
 
 class DownloadRequest : Record {
   @Field var id: String = ""
@@ -60,7 +62,7 @@ class AjNativeModule : Module() {
     // Files
 
     Function("fileUri") { name: String ->
-      android.net.Uri.fromFile(MusicFiles.resolve(context, name)).toString()
+      Uri.fromFile(MusicFiles.resolve(context, name)).toString()
     }
 
     /** Sizes of the finished files that are really on disk, keyed by name. */
@@ -79,6 +81,19 @@ class AjNativeModule : Module() {
         val file = MusicFiles.resolve(context, name)
         MusicFiles.discardPartial(file)
         file.delete()
+      }
+    }
+
+    // On its own thread, because a long mix would hold up the player's controls.
+    AsyncFunction("importFile") { uri: String, displayName: String, promise: Promise ->
+      thread(name = "import") {
+        try {
+          promise.resolve(
+            MusicImporter.add(context, displayName) { context.contentResolver.openInputStream(Uri.parse(uri)) },
+          )
+        } catch (error: Exception) {
+          promise.reject("ERR_IMPORT", error.message, error)
+        }
       }
     }
 

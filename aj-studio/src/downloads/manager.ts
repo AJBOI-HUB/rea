@@ -4,6 +4,7 @@ import type {
 } from "../../modules/aj-native";
 import type { DownloadRecord, Repository } from "../db/repository";
 import { downloadBlocker } from "../domain/access";
+import { trackFromImport, type ImportedFile } from "../domain/imported";
 import type { Track } from "../domain/types";
 
 export type DownloadNative = {
@@ -56,7 +57,9 @@ export class DownloadManager {
             status: "failed",
             errorCode: "missing_file",
             errorMessage:
-              "The file is no longer on this phone. Download it again.",
+              record.track.source === "phone"
+                ? "The file is no longer on this phone. Add it again."
+                : "The file is no longer on this phone. Download it again.",
           });
         }
       } else if (IN_FLIGHT.has(record.status) && !active.has(record.track.id)) {
@@ -109,6 +112,31 @@ export class DownloadManager {
     };
     this.records = { ...this.records, [track.id]: record };
     return this.launch(record);
+  }
+
+  /** Records a file the listener added themselves. False if it's already here. */
+  addImported(file: ImportedFile, displayName: string): boolean {
+    const track = trackFromImport(file, displayName);
+    if (this.records[track.id]?.status === "completed") return false;
+    const at = this.now();
+    this.update(
+      {
+        track,
+        status: "completed",
+        fileName: file.fileName,
+        artworkFile: file.artworkFile,
+        bytes: file.bytes,
+        total: file.bytes,
+        durationMs: file.durationMs || null,
+        errorCode: null,
+        errorMessage: null,
+        createdAt: at,
+        completedAt: at,
+      },
+      {},
+    );
+    this.repository.addHistory(track, "added", at);
+    return true;
   }
 
   async startAll(tracks: Track[]): Promise<number> {
@@ -166,7 +194,8 @@ export class DownloadManager {
 
   async resume(id: string): Promise<void> {
     const record = this.records[id];
-    if (record && ["paused", "failed", "waiting"].includes(record.status))
+    if (!record || downloadBlocker(record.track) !== null) return;
+    if (["paused", "failed", "waiting"].includes(record.status))
       await this.launch(record);
   }
 
