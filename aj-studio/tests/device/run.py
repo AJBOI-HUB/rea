@@ -243,6 +243,9 @@ STEPS = [
 ]
 
 
+results = []
+
+
 def main():
     global device
     SHOTS.mkdir(parents=True, exist_ok=True)
@@ -255,7 +258,6 @@ def main():
     shell("settings put secure immersive_mode_confirmations confirmed")
     device = uiautomator2.connect()
     device.settings["wait_timeout"] = 20
-    results = []
     failed = False
     for step in STEPS:
         name = step.__name__.replace("_", " ")
@@ -265,6 +267,7 @@ def main():
         except Exception:
             failed = True
             results.append(f"FAIL {name}")
+            print(traceback.format_exc()[-300:], flush=True)
             texts = re.findall(r'(?:text|resource-id|content-desc)="([^"]+)"', device.dump_hierarchy())
             crash = shell("logcat -d -s AndroidRuntime:E ReactNativeJS:E ExoPlayerImplInternal:E | tail -25")
             device.screenshot(str(SHOTS / f"{len(results):02d}-{step.__name__}.png"))
@@ -291,5 +294,8 @@ def main():
 try:
     main()
 except Exception:
-    annotate("error", "Device test stopped", traceback.format_exc())
+    host = subprocess.run(
+        "adb devices; pgrep -a qemu | cut -c1-200; free -m; nproc; sudo dmesg | tail -8",
+        shell=True, capture_output=True, text=True).stdout
+    annotate("error", "Device test stopped", "\n".join(results) + "\n" + traceback.format_exc()[-600:] + "\n" + host)
     raise
