@@ -151,13 +151,35 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          set -uo pipefail
+          {
+            echo "ref=${{ github.head_ref }} sha=${{ github.sha }}"
+            mkdir -p ../releases
+            cp android/app/build/outputs/apk/release/*.apk ../releases/aj-studio-1.0.0.apk
+            ls -lh ../releases
+            cd ..
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add releases
+            git status --short
+            git commit -m "ci: publish AJ STUDIO release APK [skip ci]"
+            git push "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" \
+              "HEAD:${{ github.head_ref }}"
+          } 2>&1 | tee /tmp/publish.log
+
+      - name: Report APK publish result on PR
+        if: always() && github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
           set -euo pipefail
-          mkdir -p ../releases
-          cp android/app/build/outputs/apk/release/*.apk ../releases/aj-studio-1.0.0.apk
-          ls -lh ../releases
-          cd ..
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add releases
-          git commit -m "ci: publish AJ STUDIO release APK [skip ci]"
-          git push origin "HEAD:${{ github.head_ref }}"
+          {
+            echo "### 📦 AJ STUDIO APK publish result"
+            echo ""
+            echo '```'
+            tail -c 20000 /tmp/publish.log 2>/dev/null || echo "(no publish log)"
+            echo '```'
+          } > /tmp/publish-comment.md
+          gh pr comment "${{ github.event.pull_request.number }}" \
+            --repo "${{ github.repository }}" \
+            --body-file /tmp/publish-comment.md
