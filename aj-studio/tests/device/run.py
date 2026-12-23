@@ -205,9 +205,19 @@ def pick(name):
         time.sleep(1.5)
         device(text="Downloads", packageName=entry_package()).click()
         assert entry.wait(timeout=20), "the song is not in the file picker"
-    entry.click()
-    view("tab-Downloads", 60)
-    time.sleep(3)
+    # The picker is still sliding in at first, and drops a tap made too early.
+    for _ in range(4):
+        time.sleep(2)
+        if entry.exists:
+            entry.click()
+        confirm = device(textMatches="(?i)select|open", clickable=True)
+        if not device(resourceId="tab-Downloads").wait(timeout=6) and confirm.exists:
+            confirm.click()
+        if device(resourceId="tab-Downloads").wait(timeout=6):
+            time.sleep(3)
+            return
+    nodes = re.findall(r"<node [^>]*Picked song[^>]*>", device.dump_hierarchy())
+    raise AssertionError(f"the picker didn't return the song: {nodes}")
 
 
 def entry_package():
