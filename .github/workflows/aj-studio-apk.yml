@@ -1,0 +1,102 @@
+name: AJ STUDIO Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'aj-studio/**'
+      - '.github/workflows/aj-studio-apk.yml'
+  pull_request:
+    paths:
+      - 'aj-studio/**'
+      - '.github/workflows/aj-studio-apk.yml'
+
+concurrency:
+  group: aj-studio-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Verify and build APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: aj-studio
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: aj-studio/package-lock.json
+
+      - name: Install JS dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Unit tests
+        run: npm test -- --ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Configure API keys
+        run: |
+          cat > .env <<ENV
+          YOUTUBE_API_KEY=${{ secrets.AJ_YOUTUBE_API_KEY }}
+          YOUTUBE_API_BASE=https://www.googleapis.com/youtube/v3
+          JAMENDO_CLIENT_ID=${{ secrets.AJ_JAMENDO_CLIENT_ID }}
+          FMA_API_KEY=${{ secrets.AJ_FMA_API_KEY }}
+          OPENVERSE_BASE_URL=https://api.openverse.org/v1
+          INTERNET_ARCHIVE_BASE_URL=https://archive.org
+          CCMIXTER_BASE_URL=https://ccmixter.org
+          AJ_PROXY_URL=${{ secrets.AJ_PROXY_URL }}
+          AJ_WIFI_ONLY=false
+          AJ_MAX_CONCURRENT_DOWNLOADS=3
+          ENV
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install NDK and CMake
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "ndk;26.1.10909125" "cmake;3.22.1"
+
+      - name: Cache Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build release APK
+        working-directory: aj-studio/android
+        env:
+          AJ_KEYSTORE_BASE64: ${{ secrets.AJ_KEYSTORE_BASE64 }}
+          AJ_KEYSTORE_PASSWORD: ${{ secrets.AJ_KEYSTORE_PASSWORD }}
+          AJ_KEY_ALIAS: ${{ secrets.AJ_KEY_ALIAS }}
+          AJ_KEY_PASSWORD: ${{ secrets.AJ_KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon --stacktrace
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: aj-studio-apk
+          path: aj-studio/android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
