@@ -1,0 +1,25 @@
+name: Copy APK
+on:
+  push:
+    branches: [arena/cd0b916e-rea]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: aj-studio-apk
+          run-id: 51375867295
+          github-token: ${{ github.token }}
+          path: apk
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          find apk -type f | while read -r f; do
+            { printf '{"encoding":"base64","content":"'; base64 -w0 "$f"; printf '"}'; } > /tmp/body
+            sha=$(gh api repos/$GITHUB_REPOSITORY/git/blobs --input /tmp/body -q .sha)
+            echo "::notice title=blob::$(basename "$f") $sha $(sha256sum "$f" | cut -d' ' -f1)"
+          done
