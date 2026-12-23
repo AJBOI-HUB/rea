@@ -250,6 +250,8 @@ def main():
     adb("wait-for-device")
     adb("install", "-r", sys.argv[1])
     shell(f"pm grant {PACKAGE} android.permission.POST_NOTIFICATIONS")
+    # Slow emulators often report their own launcher as frozen, over our app.
+    shell("settings put global hide_error_dialogs 1")
     shell("settings put secure immersive_mode_confirmations confirmed")
     device = uiautomator2.connect()
     device.settings["wait_timeout"] = 20
@@ -265,11 +267,19 @@ def main():
             results.append(f"FAIL {name}")
             texts = re.findall(r'(?:text|resource-id|content-desc)="([^"]+)"', device.dump_hierarchy())
             crash = shell("logcat -d -s AndroidRuntime:E ReactNativeJS:E ExoPlayerImplInternal:E | tail -25")
+            device.screenshot(str(SHOTS / f"{len(results):02d}-{step.__name__}.png"))
             annotate("error", name, traceback.format_exc()[-900:] + "\nSCREEN " + " | ".join(texts)[:1500] + "\n" + crash[-1000:])
+        else:
+            device.screenshot(str(SHOTS / f"{len(results):02d}-{step.__name__}.png"))
         print(results[-1], flush=True)
-        device.screenshot(str(SHOTS / f"{len(results):02d}-{step.__name__}.png"))
-        if failed:
-            break
+        if results[-1].startswith("FAIL"):
+            if step is app_starts:
+                break
+            # Later steps still say something useful from a clean start.
+            network(True)
+            shell("input keyevent KEYCODE_WAKEUP")
+            shell(f"am force-stop {PACKAGE}")
+            launch()
     annotate("notice", "Device test", "\n".join(results))
     sys.exit(failed)
 
