@@ -276,8 +276,24 @@ cd aj-studio
 npx patch-package @op-engineering/op-sqlite
 ```
 
-Both fixes are contained: no file under `src/` depends on them, and the
-JavaScript API surface of op-sqlite is unchanged.
+**New Architecture is disabled** (`newArchEnabled=false` in
+`android/gradle.properties`). `react-native-fs` 2.20.0 and `react-native-config`
+1.7.2 predate the New Architecture, and reading their native constants at import
+time is what made the first build close on launch. With the New Architecture off
+they load through the classic bridge, and `android/app/build.gradle` adds
+`packagingOptions { jniLibs { pickFirsts += [...] } }` because op-sqlite's prefab
+dependency then copies React Native's own `.so` files into its AAR, which would
+otherwise collide with the copies shipped by `react-android`.
+
+All of these are build-configuration changes: no file under `src/` depends on
+them, and the JavaScript API surface of every dependency is unchanged.
+
+### If the app ever closes on launch again
+
+`index.js` registers a `CrashScreen` and `App.tsx` wraps the tree in an
+`ErrorBoundary`, so a boot or render failure is printed on screen (message plus
+stack) instead of closing silently. Send that text and it points straight at the
+failing module.
 
 ## GitHub Actions APK workflow
 
