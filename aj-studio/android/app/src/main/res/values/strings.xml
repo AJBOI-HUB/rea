@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">AJ STUDIO</string>
+    <!-- Overrides the temporary notification channel label used by react-native-track-player -->
+    <string name="rntp_temporary_channel_name">AJ STUDIO</string>
+</resources>
