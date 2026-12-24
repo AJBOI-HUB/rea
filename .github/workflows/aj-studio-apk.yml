@@ -167,9 +167,13 @@ jobs:
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add releases
-            git commit -m "ci: publish AJ STUDIO release APK [skip ci]"
-            git push "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" \
-              "HEAD:$HEAD_REF"
+            if git diff --cached --quiet; then
+              echo "APK already up to date on the branch, nothing to commit"
+            else
+              git commit -m "ci: publish AJ STUDIO release APK [skip ci]"
+              git push "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" \
+                "HEAD:$HEAD_REF"
+            fi
           } 2>&1 | tee /tmp/publish.log
 
       - name: Report APK publish result on PR

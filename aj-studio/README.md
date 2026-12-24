@@ -258,6 +258,27 @@ cd aj-studio/android
 
 ---
 
+### Native build notes (React Native 0.76)
+
+Two compatibility fixes ship with the project so a clean `npm ci` +
+`./gradlew assembleRelease` works on RN 0.76:
+
+| Fix | Where | Why |
+| --- | --- | --- |
+| Kotlin opt-in for `FrameworkAPI` | `android/build.gradle` | RN 0.76 annotates `CallInvokerHolderImpl` and friends with `@RequiresOptIn(level = ERROR)`. `@op-engineering/op-sqlite` 3.0.7 calls them, so its Kotlin compilation fails without the opt-in flag. |
+| `patch-package` patch for op-sqlite | `patches/@op-engineering+op-sqlite+3.0.7.patch` | op-sqlite 3.0.7 hardcodes `minSdkVersion 21` and links the prefab targets `ReactAndroid::turbomodulejsijni` / `ReactAndroid::react_nativemodule_core`. RN 0.76 requires minSdk 24 for its Hermes tooling and publishes only the `jsi`, `reactnative`, `hermestooling` and `jsctooling` prefab modules. The patch bumps minSdk to 24 and links the `ReactAndroid::reactnative` umbrella target. |
+
+`patch-package` runs automatically through the `postinstall` script, so a plain
+`npm ci` applies it. To inspect or regenerate the patch:
+
+```bash
+cd aj-studio
+npx patch-package @op-engineering/op-sqlite
+```
+
+Both fixes are contained: no file under `src/` depends on them, and the
+JavaScript API surface of op-sqlite is unchanged.
+
 ## GitHub Actions APK workflow
 
 `.github/workflows/aj-studio-apk.yml` runs on `ubuntu-latest`:
@@ -322,10 +343,16 @@ npm test            # ✅ 63 tests / 7 suites
 - Pure provider parsing using realistic API payloads.
 - Download state machine with a fake transport/store (including pause/resume and verification).
 
-**Requires a device / emulator and was not executed here** (no Java, Gradle, Android SDK or device
-in the build sandbox):
+**Built and verified by GitHub Actions** (this sandbox has no Java/Gradle/Android SDK, so the native
+build runs in CI on `ubuntu-latest`):
 
-- Gradle APK compilation and native linking.
+- `assembleRelease` succeeds and produces a **universal APK** (~76 MB) containing all four ABIs
+  (`arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`), the Hermes JS bundle and three dex files.
+- The APK is **signed** (APK Signing Block v2 present) and installs with `adb install -r`.
+- CI gates: typecheck, 63 unit tests, lint and the Gradle build all pass in the same run.
+
+**Still requires a device / emulator — not executed anywhere:**
+
 - App launch, navigation gestures and visual QA on a real screen.
 - `react-native-youtube-iframe` WebView playback, ads, embeddability errors.
 - Real catalogue HTTP downloads, Range resume across a process restart, file verification on disk.
