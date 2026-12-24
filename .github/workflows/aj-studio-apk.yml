@@ -150,21 +150,26 @@ jobs:
         if: github.event_name == 'pull_request' && github.actor != 'github-actions[bot]'
         env:
           GH_TOKEN: ${{ github.token }}
+          HEAD_REF: ${{ github.head_ref }}
         run: |
           set -uo pipefail
           {
-            echo "ref=${{ github.head_ref }} sha=${{ github.sha }}"
+            echo "head_ref=$HEAD_REF"
+            # pull_request runs check out a detached merge ref, so move onto the
+            # real PR branch before committing, otherwise the push is rejected
+            # as a non-fast-forward.
+            git fetch --depth=1 origin "$HEAD_REF"
+            git checkout -B "$HEAD_REF" FETCH_HEAD
             mkdir -p ../releases
             cp android/app/build/outputs/apk/release/*.apk ../releases/aj-studio-1.0.0.apk
-            ls -lh ../releases
             cd ..
+            ls -lh releases
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add releases
-            git status --short
             git commit -m "ci: publish AJ STUDIO release APK [skip ci]"
             git push "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" \
-              "HEAD:${{ github.head_ref }}"
+              "HEAD:$HEAD_REF"
           } 2>&1 | tee /tmp/publish.log
 
       - name: Report APK publish result on PR
