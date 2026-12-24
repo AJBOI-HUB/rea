@@ -77,6 +77,34 @@ android {
     buildToolsVersion rootProject.ext.buildToolsVersion
     compileSdk rootProject.ext.compileSdkVersion
 
+    // With the New Architecture disabled, op-sqlite's prefab dependency on
+    // ReactAndroid copies React Native's own shared libraries into its AAR.
+    // Those then collide with the identical copies shipped by react-android,
+    // so keep one of each.
+    packagingOptions {
+        jniLibs {
+            pickFirsts += [
+                '**/libreactnative.so',
+                '**/libreact_nativemodule_core.so',
+                '**/libturbomodulejsijni.so',
+                '**/libjsi.so',
+                '**/libfolly_runtime.so',
+                '**/libglog.so',
+                '**/libhermes.so',
+                '**/libyoga.so',
+                '**/librrc_view.so',
+                '**/libreact_render_core.so',
+                '**/libreact_render_graphics.so',
+                '**/libreact_render_mapbuffer.so',
+                '**/libreact_render_textlayout.so',
+                '**/libreact_debug.so',
+                '**/libreactnativeblob.so',
+                '**/libreactnativeimage.so',
+                '**/libreactnativeperf.so',
+            ]
+        }
+    }
+
     namespace "com.ajstudio"
     defaultConfig {
         applicationId "com.ajstudio"
