@@ -1,5 +1,3 @@
-import Config from 'react-native-config';
-
 /**
  * Build-time configuration.
  *
@@ -7,10 +5,30 @@ import Config from 'react-native-config';
  * A mobile binary can never keep a secret: restrict the YouTube key by Android
  * package name + SHA-1 in Google Cloud and, for production, route requests
  * through AJ_PROXY_URL so the key stays on your server.
+ *
+ * The native config module is loaded lazily: reading it while this module is
+ * being evaluated would crash the app on launch if the native side is missing.
  */
 
+type ConfigMap = Record<string, unknown>;
+
+let cachedConfig: ConfigMap | null | undefined;
+
+function config(): ConfigMap {
+  if (cachedConfig === undefined) {
+    try {
+      const mod = require('react-native-config') as {default?: ConfigMap} & ConfigMap;
+      const resolved = mod?.default ?? mod;
+      cachedConfig = resolved && typeof resolved === 'object' ? resolved : null;
+    } catch {
+      cachedConfig = null;
+    }
+  }
+  return cachedConfig ?? {};
+}
+
 const read = (key: string, fallback = ''): string => {
-  const value = (Config as Record<string, unknown>)[key];
+  const value = config()[key];
   return typeof value === 'string' ? value.trim() : fallback;
 };
 
