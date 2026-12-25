@@ -3,11 +3,19 @@ name: AJ SCAN PRO Android APK
 on:
   push:
     paths:
-      - 'aj-scan-pro/**'
+      - 'aj-scan-pro/app/**'
+      - 'aj-scan-pro/build.gradle.kts'
+      - 'aj-scan-pro/settings.gradle.kts'
+      - 'aj-scan-pro/gradle.properties'
+      - 'aj-scan-pro/gradle/**'
       - '.github/workflows/aj-scan-pro-android.yml'
   pull_request:
     paths:
-      - 'aj-scan-pro/**'
+      - 'aj-scan-pro/app/**'
+      - 'aj-scan-pro/build.gradle.kts'
+      - 'aj-scan-pro/settings.gradle.kts'
+      - 'aj-scan-pro/gradle.properties'
+      - 'aj-scan-pro/gradle/**'
       - '.github/workflows/aj-scan-pro-android.yml'
   workflow_dispatch:
 
@@ -160,6 +168,33 @@ jobs:
           fi
           exit 0
 
+      - name: Install and launch APK on Android emulator
+        id: smoke
+        if: steps.build.outputs.exit_code == '0' && steps.verify.outputs.exit_code == '0'
+        continue-on-error: true
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7_pro
+          emulator-boot-timeout: 600
+          script: |
+            set -euo pipefail
+            cd aj-scan-pro
+            APK='app/build/outputs/apk/debug/app-debug.apk'
+            PACKAGE='com.ajstudios.ajscanpro.debug'
+            adb logcat -c
+            adb install -r "$APK"
+            adb shell am force-stop "$PACKAGE"
+            adb shell am start -W -n "$PACKAGE/.ui.MainActivity"
+            pid="$(adb shell pidof "$PACKAGE" | tr -d '\r')"
+            test -n "$pid"
+            if adb logcat -d -s AndroidRuntime:E | grep -E 'FATAL EXCEPTION|Process: com\.ajstudios\.ajscanpro\.debug'; then
+              echo 'Fatal Android runtime exception detected after APK launch.' >&2
+              exit 1
+            fi
+
       - name: Run unit tests
         id: tests
         if: steps.build.outputs.exit_code == '0'
@@ -225,6 +260,7 @@ jobs:
             echo "Gradle build exit code: ${{ steps.build.outputs.exit_code || 'not-run' }}"
             echo "APK verification exit code: ${{ steps.verify.outputs.exit_code || 'not-run' }}"
             echo "Unit test exit code: ${{ steps.tests.outputs.exit_code || 'not-run' }}"
+            echo "Emulator smoke outcome: ${{ steps.smoke.outcome || 'not-run' }}"
             APK='app/build/outputs/apk/debug/app-debug.apk'
             if [[ -s "$APK" ]]; then
               echo "APK path: aj-scan-pro/$APK"
@@ -244,6 +280,7 @@ jobs:
             echo "- Build exit code: ${{ steps.build.outputs.exit_code || 'not-run' }}"
             echo "- APK verification exit code: ${{ steps.verify.outputs.exit_code || 'not-run' }}"
             echo "- Unit test exit code: ${{ steps.tests.outputs.exit_code || 'not-run' }}"
+            echo "- Emulator install/launch smoke check: ${{ steps.smoke.outcome || 'not-run' }}"
             if [[ -s 'app/build/outputs/apk/debug/app-debug.apk' ]]; then
               echo '- Debug APK was produced; see the uploaded workflow artifact.'
             else
@@ -272,7 +309,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 90
 
-      - name: Enforce build, verification and test results
+      - name: Enforce build, verification, emulator and test results
         if: always()
         shell: bash
         run: |
@@ -286,4 +323,9 @@ jobs:
               failed=1
             fi
           done
+          smoke='${{ steps.smoke.outcome || 'not-run' }}'
+          if [[ "$smoke" != 'success' ]]; then
+            echo "::error::Emulator install/launch smoke check reported $smoke (expected success)."
+            failed=1
+          fi
           exit "$failed"
