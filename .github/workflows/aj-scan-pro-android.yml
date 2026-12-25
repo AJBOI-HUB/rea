@@ -75,6 +75,14 @@ jobs:
           set +e
           gradle :app:assembleDebug --no-daemon --console=plain --stacktrace 2>&1 | tee "$RUNNER_TEMP/gradle-build.log"
           status=${PIPESTATUS[0]}
+          if [[ "$status" -ne 0 ]] && {
+            grep -Fq "Plugin [id: 'com.google.devtools.ksp'" "$RUNNER_TEMP/gradle-build.log" ||
+            grep -Fq "could not resolve plugin artifact 'com.google.devtools.ksp:" "$RUNNER_TEMP/gradle-build.log"
+          }; then
+            echo 'KSP plugin resolution failed; retrying once with --refresh-dependencies.' | tee -a "$RUNNER_TEMP/gradle-build.log"
+            gradle --refresh-dependencies :app:assembleDebug --no-daemon --console=plain --stacktrace 2>&1 | tee -a "$RUNNER_TEMP/gradle-build.log"
+            status=${PIPESTATUS[0]}
+          fi
           echo "exit_code=$status" >> "$GITHUB_OUTPUT"
           if [[ "$status" -ne 0 ]]; then
             echo "::error title=Gradle APK build failed::Gradle exited with code $status"
