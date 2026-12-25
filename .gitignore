@@ -7,6 +7,19 @@ __pycache__/
 dist/
 build/
 node_modules
+
+# AJ SCAN PRO local Android build state
+aj-scan-pro/.gradle/
+aj-scan-pro/local.properties
+aj-scan-pro/.idea/
+aj-scan-pro/*.iml
+aj-scan-pro/.externalNativeBuild/
+aj-scan-pro/.cxx/
+aj-scan-pro/app/build/
+aj-scan-pro/**/*.apk
+aj-scan-pro/**/*.aab
+aj-scan-pro/**/*.jks
+aj-scan-pro/**/*.keystore
 *.egg-info/
 *.egg
 
