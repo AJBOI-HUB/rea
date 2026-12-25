@@ -270,7 +270,7 @@ object PdfEngine {
     private fun <T> openRenderer(file: File, action: (PdfRenderer) -> T): T {
         require(file.isFile) { "The PDF file is unavailable." }
         val descriptor = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
-        descriptor.use { pfd -> PdfRenderer(pfd).use(action) }
+        return descriptor.use { pfd -> PdfRenderer(pfd).use(action) }
     }
 
     private fun writeDocument(output: File, action: (PdfDocument) -> Unit) {
