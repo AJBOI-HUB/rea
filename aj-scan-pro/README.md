@@ -4,7 +4,7 @@
 
 AJ SCAN PRO is an isolated, native Android application project in this repository. It is built with Kotlin and Jetpack Compose and is designed to keep document capture, OCR, PDF operations, and the private library on the device. It does not require an account or declare the `INTERNET` permission.
 
-> **Delivery status:** a debug APK and the unit-test task were successfully verified by GitHub Actions. Download the `aj-scan-pro-debug-apk` artifact from the [Android APK workflow](https://github.com/AJBOI-HUB/rea/actions/workflows/aj-scan-pro-android.yml); it includes the APK and verification report. This is a functional-core milestone, not the complete feature set in the product brief. No device installation/runtime QA or release signing has been performed, so do not treat it as release-ready. See [Build and QA](docs/BUILD_AND_QA.md) for the exact checks and remaining work.
+> **Delivery status:** a debug APK was built, package-verified, installed, and launched in an Android 35 emulator by GitHub Actions; the unit-test task also passed. Download the `aj-scan-pro-debug-apk` artifact from the [successful Android APK run](https://github.com/AJBOI-HUB/rea/actions/runs/51823743154); it includes the APK and verification report. This is a functional-core milestone, not the complete feature set in the product brief. Only a basic install/launch smoke test was performed—no camera/PDF/OCR feature QA, airplane-mode OCR check, physical-device testing, or release signing—so do not treat it as release-ready. See [Build and QA](docs/BUILD_AND_QA.md) for exact checks and remaining work.
 
 ## Implemented in this milestone
 
@@ -61,7 +61,7 @@ Versions are pinned in `gradle/libs.versions.toml`.
 ## Privacy model
 
 - The manifest intentionally has no internet permission.
-- Only the camera permission is declared; it is requested when the user opens the scanner. Files are selected through Android's document picker.
+- The app manifest declares `CAMERA` and removes the merged `INTERNET` permission. The verified APK also contains dependency-merged `ACCESS_NETWORK_STATE` (read-only connectivity state) and AndroidX's package-scoped dynamic-receiver permission; none grants Internet access. Camera access is requested only when the user opens the scanner. Files are selected through Android's document picker.
 - Documents are copied into app-private storage and do not leave the device through app code. Sharing/export only happens after the user explicitly selects that action.
 - Vault files are encrypted with AES-GCM and a Keystore-held key; the PIN is stored only as a salted PBKDF2 verifier. Losing the PIN, app data, or Keystore key can make vault contents unrecoverable. There is no cloud recovery path.
 
