@@ -203,7 +203,7 @@ jobs:
             echo "::notice title=Emulator smoke::APK installed for com.ajstudios.ajscanpro.debug"
             adb shell am force-stop com.ajstudios.ajscanpro.debug
             echo "::notice title=Emulator smoke::Existing app process stopped"
-            adb shell am start -W -n com.ajstudios.ajscanpro.debug/.ui.MainActivity
+            adb shell am start -W -n com.ajstudios.ajscanpro.debug/com.ajstudios.ajscanpro.ui.MainActivity
             echo "::notice title=Emulator smoke::MainActivity start command returned"
             pid="$(adb shell pidof com.ajstudios.ajscanpro.debug | tr -d '\r')"; if [ -n "$pid" ]; then echo "::notice title=Emulator smoke::App process is alive (pid $pid)"; else echo "::error title=Emulator smoke::No app process after MainActivity launch"; adb logcat -d -s AndroidRuntime:E | grep -E 'FATAL EXCEPTION|Process: com\.ajstudios\.ajscanpro\.debug' || true; exit 1; fi
             if adb logcat -d -s AndroidRuntime:E | grep -E 'FATAL EXCEPTION|Process: com\.ajstudios\.ajscanpro\.debug'; then echo '::error title=Emulator smoke::Fatal Android runtime exception detected'; exit 1; else echo "::notice title=Emulator smoke::No fatal AndroidRuntime exception after launch"; fi
