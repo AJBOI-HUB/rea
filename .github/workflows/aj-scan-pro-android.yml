@@ -70,11 +70,18 @@ jobs:
           echo "exit_code=$status" >> "$GITHUB_OUTPUT"
           if [[ "$status" -ne 0 ]]; then
             echo "::error title=Gradle APK build failed::Gradle exited with code $status"
-            grep -E '(^e: | error:|FAILURE:|What went wrong:|Execution failed for task|Could not resolve|Could not find|No matching variant|> Task .* FAILED)' "$RUNNER_TEMP/gradle-build.log" | tail -n 20 | while IFS= read -r line; do
+            {
+              sed -n '/^\* What went wrong:/,/^\* Try:/p' "$RUNNER_TEMP/gradle-build.log" | head -n 40
+              grep -E '(^e: | error:|FAILURE:|Execution failed for task|Could not resolve|Could not find|No matching variant|> Task .* FAILED)' "$RUNNER_TEMP/gradle-build.log" || true
+            } | awk 'NF && !seen[$0]++' | tail -n 30 > "$RUNNER_TEMP/build-diagnostics.txt"
+            if [[ ! -s "$RUNNER_TEMP/build-diagnostics.txt" ]]; then
+              tail -n 30 "$RUNNER_TEMP/gradle-build.log" > "$RUNNER_TEMP/build-diagnostics.txt"
+            fi
+            while IFS= read -r line; do
               line=${line//'%'/'%25'}
               line=${line//$'\r'/'%0D'}
               printf '::error title=Gradle build diagnostic::%s\n' "${line:0:800}"
-            done
+            done < "$RUNNER_TEMP/build-diagnostics.txt"
             {
               echo "### Gradle APK build failed (exit code $status)"
               echo
@@ -156,11 +163,18 @@ jobs:
           echo "exit_code=$status" >> "$GITHUB_OUTPUT"
           if [[ "$status" -ne 0 ]]; then
             echo "::error title=Gradle unit tests failed::Gradle exited with code $status"
-            grep -E '(^e: | error:|FAILURE:|What went wrong:|Execution failed for task|Could not resolve|Could not find|No matching variant|> Task .* FAILED|Tests run:|There were failing tests)' "$RUNNER_TEMP/gradle-tests.log" | tail -n 20 | while IFS= read -r line; do
+            {
+              sed -n '/^\* What went wrong:/,/^\* Try:/p' "$RUNNER_TEMP/gradle-tests.log" | head -n 40
+              grep -E '(^e: | error:|FAILURE:|Execution failed for task|Could not resolve|Could not find|No matching variant|> Task .* FAILED|Tests run:|There were failing tests)' "$RUNNER_TEMP/gradle-tests.log" || true
+            } | awk 'NF && !seen[$0]++' | tail -n 30 > "$RUNNER_TEMP/test-diagnostics.txt"
+            if [[ ! -s "$RUNNER_TEMP/test-diagnostics.txt" ]]; then
+              tail -n 30 "$RUNNER_TEMP/gradle-tests.log" > "$RUNNER_TEMP/test-diagnostics.txt"
+            fi
+            while IFS= read -r line; do
               line=${line//'%'/'%25'}
               line=${line//$'\r'/'%0D'}
               printf '::error title=Gradle test diagnostic::%s\n' "${line:0:800}"
-            done
+            done < "$RUNNER_TEMP/test-diagnostics.txt"
             {
               echo "### Gradle unit tests failed (exit code $status)"
               echo
