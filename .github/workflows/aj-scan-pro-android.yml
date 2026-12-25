@@ -189,20 +189,25 @@ jobs:
           profile: pixel_7_pro
           emulator-boot-timeout: 300
           script: |
-            set -euo pipefail
+            set -eu
             cd aj-scan-pro
             APK='app/build/outputs/apk/debug/app-debug.apk'
             PACKAGE='com.ajstudios.ajscanpro.debug'
             adb logcat -c
             adb install -r "$APK"
+            echo "::notice title=Emulator smoke::APK installed for $PACKAGE"
             adb shell am force-stop "$PACKAGE"
             adb shell am start -W -n "$PACKAGE/.ui.MainActivity"
             pid="$(adb shell pidof "$PACKAGE" | tr -d '\r')"
-            test -n "$pid"
+            if [ -z "$pid" ]; then
+              echo "::error title=Emulator smoke::App process did not remain alive after launch."
+              exit 1
+            fi
             if adb logcat -d -s AndroidRuntime:E | grep -E 'FATAL EXCEPTION|Process: com\.ajstudios\.ajscanpro\.debug'; then
               echo 'Fatal Android runtime exception detected after APK launch.' >&2
               exit 1
             fi
+            echo "::notice title=Emulator smoke::MainActivity launch succeeded; process ID $pid"
 
       - name: Run unit tests
         id: tests
