@@ -168,6 +168,15 @@ jobs:
           fi
           exit 0
 
+      - name: Enable KVM for Android emulator
+        if: steps.build.outputs.exit_code == '0' && steps.verify.outputs.exit_code == '0'
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
       - name: Install and launch APK on Android emulator
         id: smoke
         if: steps.build.outputs.exit_code == '0' && steps.verify.outputs.exit_code == '0'
@@ -178,7 +187,7 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_7_pro
-          emulator-boot-timeout: 600
+          emulator-boot-timeout: 300
           script: |
             set -euo pipefail
             cd aj-scan-pro
