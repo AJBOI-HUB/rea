@@ -1,16 +1,16 @@
 # Build, QA and Known Limitations
 
-## Status
+## Status — verified debug build
 
-This repository checkout had no `java`, `javac`, `gradle`, `kotlinc`, `adb`, Android SDK, emulator, or attached Android device available when this milestone was prepared. As a result:
+A GitHub-hosted Android build completed successfully on 2026-12-25. Open the [AJ SCAN PRO Android APK workflow](https://github.com/AJBOI-HUB/rea/actions/workflows/aj-scan-pro-android.yml), select the latest successful run, then download its `aj-scan-pro-debug-apk` artifact. The ZIP contains the installable debug APK, a build report with APK size and SHA-256, APK verification details, and build/test diagnostics. The workflow retains artifacts for 90 days.
 
-- **APK:** not built; no installable APK is included.
-- **Android compilation / dependency resolution:** not run. The requested `gradle :app:assembleDebug` command was attempted from `aj-scan-pro/` and failed immediately with `gradle: command not found` (exit 127). A second check found no `gradlew`, wrapper JAR, or wrapper properties file.
-- **JUnit tests:** authored but not run.
-- **Device and airplane-mode testing:** not run.
-- **Release signing:** not configured.
+- **APK build:** succeeded with Gradle 8.9, JDK 17, Android SDK Platform 35, and Build Tools 35.0.0. The artifact APK is `aj-scan-pro/app/build/outputs/apk/debug/app-debug.apk` and has application ID `com.ajstudios.ajscanpro.debug`.
+- **Artifact verification:** `aapt` confirmed the package ID and camera permission, confirmed `INTERNET` is absent, and the APK archive passed `unzip -t`. The debug runtime dependency graph contains `com.google.mlkit:text-recognition:16.0.1`, the bundled Latin/English OCR artifact. Exact APK size and SHA-256 are in the downloadable build report.
+- **Unit tests:** `:app:testDebugUnitTest` passed in the same run.
+- **Local build environment:** this checkout still has no Java/JDK, Gradle, Android SDK, `adb`, emulator, or attached Android device. The direct local `gradle :app:assembleDebug` attempt failed with `gradle: command not found` (exit 127); no Gradle wrapper JAR is checked in. The APK is an Actions artifact, not committed to the source tree.
+- **Not performed:** installation or runtime QA on a physical device/emulator, airplane-mode/OCR first-run verification, and release signing. Do not treat the debug build as release-ready until device checks are completed.
 
-Kotlin sources were parsed with a Kotlin tree-sitter grammar and Android XML files were checked for well-formedness. Those static checks do not establish Kotlin type correctness, Gradle resolution, an APK build, or runtime behavior. Use an Android Studio/JDK 17 environment for the verification below before distributing the app.
+The CI build and static source/XML/configuration checks establish compilation and package-level checks, not device runtime behavior or forensic/privacy guarantees. Use the test matrix below before distributing a release.
 
 ## Build and install
 
@@ -56,7 +56,7 @@ Every row below is **not executed** in this environment. The right-hand column i
 | Offline/no upload | `AndroidManifest.xml` | Inspect merged manifest for no INTERNET permission; repeat core tasks with airplane mode enabled and monitor network traffic. |
 | Resource limits | PDF/image processing code | On a 6 GB ARM64 phone, try large photos/PDFs and multi-page OCR; record peak memory, latency and thermal behavior. |
 
-The project includes local unit tests for PBKDF2 verifier comparison and page-range parsing under `app/src/test/`. Run them after sync with `gradle :app:testDebugUnitTest`.
+The project includes local unit tests for PBKDF2 verifier comparison and page-range parsing under `app/src/test/`. They passed with `gradle :app:testDebugUnitTest` in the linked CI run; after setting up a local toolchain, they can also be rerun with that command.
 
 ## Known limitations — do not market as complete
 

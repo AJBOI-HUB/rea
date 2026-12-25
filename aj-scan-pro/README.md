@@ -4,7 +4,7 @@
 
 AJ SCAN PRO is an isolated, native Android application project in this repository. It is built with Kotlin and Jetpack Compose and is designed to keep document capture, OCR, PDF operations, and the private library on the device. It does not require an account or declare the `INTERNET` permission.
 
-> **Delivery status:** this is a functional-core source milestone, not the complete feature set in the product brief. The source project is present; an APK was **not** built in this environment because Java, Gradle, the Android SDK, and an Android device/emulator are not installed here. See [Build and QA](docs/BUILD_AND_QA.md) for the exact status and remaining work. Do not treat the app as release-ready until it has been built, installed, and tested on devices.
+> **Delivery status:** a debug APK and the unit-test task were successfully verified by GitHub Actions. Download the `aj-scan-pro-debug-apk` artifact from the [Android APK workflow](https://github.com/AJBOI-HUB/rea/actions/workflows/aj-scan-pro-android.yml); it includes the APK and verification report. This is a functional-core milestone, not the complete feature set in the product brief. No device installation/runtime QA or release signing has been performed, so do not treat it as release-ready. See [Build and QA](docs/BUILD_AND_QA.md) for the exact checks and remaining work.
 
 ## Implemented in this milestone
 

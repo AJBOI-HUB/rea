@@ -150,6 +150,13 @@ jobs:
               tail -n 80 "$RUNNER_TEMP/apk-verification.log"
               echo '````'
             } >> "$GITHUB_STEP_SUMMARY"
+          elif [[ -f "$GITHUB_WORKSPACE/aj-scan-pro-build-verification.txt" ]]; then
+            while IFS= read -r line; do
+              line=${line//'%'/'%25'}
+              line=${line//$'\r'/'%0D'}
+              line=${line//$'\n'/'%0A'}
+              printf '::notice title=APK verification::%s\n' "${line:0:800}"
+            done < "$GITHUB_WORKSPACE/aj-scan-pro-build-verification.txt"
           fi
           exit 0
 
@@ -242,6 +249,14 @@ jobs:
             else
               echo '- Debug APK was not produced; diagnostic logs are in the uploaded workflow artifact.'
             fi
+            if [[ -f "$GITHUB_WORKSPACE/aj-scan-pro-build-verification.txt" ]]; then
+              echo
+              echo '#### APK verification details'
+              echo
+              echo '```text'
+              cat "$GITHUB_WORKSPACE/aj-scan-pro-build-verification.txt"
+              echo '```'
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload APK, report and diagnostic logs
@@ -255,7 +270,7 @@ jobs:
             aj-scan-pro-build-verification.txt
             aj-scan-pro-build-diagnostics/
           if-no-files-found: warn
-          retention-days: 14
+          retention-days: 90
 
       - name: Enforce build, verification and test results
         if: always()
