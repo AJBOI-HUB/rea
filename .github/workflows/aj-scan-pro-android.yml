@@ -72,7 +72,8 @@ jobs:
             echo "::error title=Gradle APK build failed::Gradle exited with code $status"
             {
               sed -n '/^\* What went wrong:/,/^\* Try:/p' "$RUNNER_TEMP/gradle-build.log" | head -n 40
-              grep -E '(^e: | error:|FAILURE:|Execution failed for task|Could not resolve|Could not find|No matching variant|> Task .* FAILED)' "$RUNNER_TEMP/gradle-build.log" || true
+              grep -A 8 -E '^e: ' "$RUNNER_TEMP/gradle-build.log" || true
+              grep -E '( error:|FAILURE:|Execution failed for task|Could not resolve|Could not find|No matching variant|> Task .* FAILED)' "$RUNNER_TEMP/gradle-build.log" || true
             } | awk 'NF && !seen[$0]++' | tail -n 30 > "$RUNNER_TEMP/build-diagnostics.txt"
             if [[ ! -s "$RUNNER_TEMP/build-diagnostics.txt" ]]; then
               tail -n 30 "$RUNNER_TEMP/gradle-build.log" > "$RUNNER_TEMP/build-diagnostics.txt"
@@ -165,7 +166,8 @@ jobs:
             echo "::error title=Gradle unit tests failed::Gradle exited with code $status"
             {
               sed -n '/^\* What went wrong:/,/^\* Try:/p' "$RUNNER_TEMP/gradle-tests.log" | head -n 40
-              grep -E '(^e: | error:|FAILURE:|Execution failed for task|Could not resolve|Could not find|No matching variant|> Task .* FAILED|Tests run:|There were failing tests)' "$RUNNER_TEMP/gradle-tests.log" || true
+              grep -A 8 -E '^e: ' "$RUNNER_TEMP/gradle-tests.log" || true
+              grep -E '( error:|FAILURE:|Execution failed for task|Could not resolve|Could not find|No matching variant|> Task .* FAILED|Tests run:|There were failing tests)' "$RUNNER_TEMP/gradle-tests.log" || true
             } | awk 'NF && !seen[$0]++' | tail -n 30 > "$RUNNER_TEMP/test-diagnostics.txt"
             if [[ ! -s "$RUNNER_TEMP/test-diagnostics.txt" ]]; then
               tail -n 30 "$RUNNER_TEMP/gradle-tests.log" > "$RUNNER_TEMP/test-diagnostics.txt"

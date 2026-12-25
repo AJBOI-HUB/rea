@@ -53,6 +53,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import java.io.File
@@ -160,7 +161,7 @@ fun ScannerScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             if (pendingPages.isNotEmpty()) {
-                Text("PAGES · ${pendingPages.size}", modifier = Modifier.align(Alignment.Start), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.2f)
+                Text("PAGES · ${pendingPages.size}", modifier = Modifier.align(Alignment.Start), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.2.sp)
                 LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
                     itemsIndexed(pendingPages) { index, _ ->
                         Row(
