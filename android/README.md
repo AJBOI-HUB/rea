@@ -34,10 +34,18 @@ watching something in a language you do not speak.
 
 ## Install
 
-| Artifact | Path (in this repo) | Notes |
+| Artifact | Where | Notes |
 | --- | --- | --- |
-| **Release APK (R8-minified, signed)** | `android/artifacts/aj-movie-ai-1.0.0-release.apk` | Install this one. ~210 KB. |
-| Debug APK (unminified, debuggable) | `android/artifacts/aj-movie-ai-1.0.0-debug.apk` | For `adb logcat` debugging. ~1.1 MB. |
+| **Release APK (R8-minified, signed)** | [`android/artifacts/aj-movie-ai-1.0.0-release.apk`](artifacts/aj-movie-ai-1.0.0-release.apk) · [Google Drive](https://drive.google.com/file/d/18s2H150ms0uk5dVPaCjG8-nukjozBApf/view) · [GitHub release](https://github.com/AJBOI-HUB/rea/releases/tag/aj-movie-ai-v1.0.0) | Install this one. 214,295 bytes. |
+| Debug APK (unminified, debuggable) | [`android/artifacts/aj-movie-ai-1.0.0-debug.apk`](artifacts/aj-movie-ai-1.0.0-debug.apk) · [Google Drive](https://drive.google.com/file/d/1Id67cD---lvpO5D3jeH0kYzeb-k80WOd/view) | For `adb logcat` debugging. 1,074,654 bytes. |
+
+Direct Drive downloads (public links, 214 KB / 1.1 MB):
+
+* release — <https://drive.google.com/uc?export=download&id=18s2H150ms0uk5dVPaCjG8-nukjozBApf>
+* debug — <https://drive.google.com/uc?export=download&id=1Id67cD---lvpO5D3jeH0kYzeb-k80WOd>
+
+SHA-256 — release `2c10283a24b226eaffc613997b3719473295e0f53547b86c639e8c59c53e92ae`,
+debug `7c1eb5a053bbcdcd70d6f1055d1d3af741af3141fd09ef89f644b2256376fb94`.
 
 ```bash
 adb install -r android/artifacts/aj-movie-ai-1.0.0-release.apk

@@ -104,6 +104,18 @@ Notes:
 
 ---
 
+## Published artifacts
+
+| File | Size | Google Drive | GitHub |
+| --- | --- | --- | --- |
+| `aj-movie-ai-1.0.0-release.apk` | 214,295 B | <https://drive.google.com/file/d/18s2H150ms0uk5dVPaCjG8-nukjozBApf/view> | <https://github.com/AJBOI-HUB/rea/releases/tag/aj-movie-ai-v1.0.0> |
+| `aj-movie-ai-1.0.0-debug.apk` | 1,074,654 B | <https://drive.google.com/file/d/1Id67cD---lvpO5D3jeH0kYzeb-k80WOd/view> | same release / `android/artifacts/` |
+
+Both were built with `scripts/build-android.sh` from commit `0d989c2` (`android/`). The GitHub
+release page links the APKs from the repository itself, because binary asset uploads
+(`uploads.github.com`) are unreachable from the build environment; the Drive copies are direct
+uploads.
+
 ## Verifying a build
 
 ```bash
