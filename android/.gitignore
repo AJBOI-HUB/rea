@@ -1,0 +1,23 @@
+# Build output
+build/
+dist/
+*.apk
+*.idsig
+!artifacts/*.apk
+
+# Toolchain cache
+.cache/
+
+# Signing material — never commit a keystore
+keystore/
+*.jks
+*.keystore
+
+# Gradle
+.gradle/
+local.properties
+.gradle-cache/
+
+# IDE
+.idea/
+*.iml

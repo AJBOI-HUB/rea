@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AJ Movie AI</string>
+    <string name="assistant_service_label">AJ Movie AI · Floating subtitles</string>
+    <string name="assistant_channel_name">Floating assistant</string>
+    <string name="assistant_channel_desc">Keeps the AJ Movie AI floating assistant and live subtitle engine running.</string>
+    <string name="action_start">Start subtitles</string>
+    <string name="action_stop">Stop</string>
+    <string name="action_hide">Hide</string>
+</resources>

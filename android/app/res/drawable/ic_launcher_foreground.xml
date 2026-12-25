@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Adaptive launcher icon foreground: purple/blue orb with play glyph + subtitle bars.
+     Pure vector so it scales without extra assets. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <path
+        android:pathData="M54,26m-21,0a21,21 0,1 1,42 0a21,21 0,1 1,-42 0"
+        android:fillColor="#33FFFFFF" />
+    <path
+        android:pathData="M54,28m-18,0a18,18 0,1 1,36 0a18,18 0,1 1,-36 0"
+        android:fillColor="#8B5CF6" />
+    <path
+        android:pathData="M54,28m-13,0a13,13 0,1 1,26 0a13,13 0,1 1,-26 0"
+        android:fillColor="#22D3EE" />
+    <path
+        android:pathData="M49,20.5L63,28L49,35.5Z"
+        android:fillColor="#06060A" />
+
+    <path
+        android:pathData="M30,58h30a4,4 0,0 1,4 4v4a4,4 0,0 1,-4 4H30a4,4 0,0 1,-4 -4v-4a4,4 0,0 1,4 -4z"
+        android:fillColor="#F2F3F8" />
+    <path
+        android:pathData="M68,58h12a4,4 0,0 1,4 4v4a4,4 0,0 1,-4 4H68a4,4 0,0 1,-4 -4v-4a4,4 0,0 1,4 -4z"
+        android:fillColor="#8B5CF6" />
+    <path
+        android:pathData="M30,74h48a4,4 0,0 1,4 4v4a4,4 0,0 1,-4 4H30a4,4 0,0 1,-4 -4v-4a4,4 0,0 1,4 -4z"
+        android:fillColor="#22D3EE" />
+</vector>

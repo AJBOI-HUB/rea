@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cinematic palette: deep black / charcoal with purple + electric blue accents -->
+    <color name="aj_bg">#FF06060A</color>
+    <color name="aj_bg_elevated">#FF101018</color>
+    <color name="aj_charcoal">#FF16161F</color>
+    <color name="aj_surface">#FF1C1C27</color>
+    <color name="aj_stroke">#22FFFFFF</color>
+    <color name="aj_text">#FFF2F3F8</color>
+    <color name="aj_text_dim">#FF9BA0B4</color>
+    <color name="aj_purple">#FF8B5CF6</color>
+    <color name="aj_purple_deep">#FF5B21B6</color>
+    <color name="aj_blue">#FF22D3EE</color>
+    <color name="aj_blue_deep">#FF0EA5E9</color>
+    <color name="aj_green">#FF34D399</color>
+    <color name="aj_amber">#FFFBBF24</color>
+    <color name="aj_red">#FFF87171</color>
+    <color name="aj_transparent">#00000000</color>
+</resources>

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <style name="AjTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/aj_bg</item>
+        <item name="android:colorBackground">@color/aj_bg</item>
+        <item name="android:colorAccent">@color/aj_purple</item>
+        <item name="android:colorPrimary">@color/aj_purple</item>
+        <item name="android:colorPrimaryDark">@color/aj_bg</item>
+        <item name="android:statusBarColor">@color/aj_bg</item>
+        <item name="android:navigationBarColor">@color/aj_bg</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:textColorPrimary">@color/aj_text</item>
+        <item name="android:textColorSecondary">@color/aj_text_dim</item>
+        <item name="android:textColorHint">@color/aj_text_dim</item>
+        <item name="android:windowAnimationStyle">@android:style/Animation.Activity</item>
+    </style>
+
+    <style name="AjTheme.Player" parent="AjTheme">
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:statusBarColor">@android:color/black</item>
+        <item name="android:navigationBarColor">@android:color/black</item>
+    </style>
+
+    <style name="AjTheme.Transparent" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:windowDisablePreview">true</item>
+        <item name="android:statusBarColor">#66000000</item>
+        <item name="android:navigationBarColor">#66000000</item>
+    </style>
+
+    <style name="AjTheme.Dialog" parent="@android:style/Theme.Material.Dialog.NoActionBar">
+        <item name="android:windowBackground">@color/aj_transparent</item>
+        <item name="android:colorAccent">@color/aj_purple</item>
+    </style>
+</resources>
