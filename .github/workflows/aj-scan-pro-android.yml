@@ -188,26 +188,16 @@ jobs:
           arch: x86_64
           profile: pixel_7_pro
           emulator-boot-timeout: 300
+          working-directory: aj-scan-pro
           script: |
-            set -eu
-            cd aj-scan-pro
-            APK='app/build/outputs/apk/debug/app-debug.apk'
-            PACKAGE='com.ajstudios.ajscanpro.debug'
             adb logcat -c
-            adb install -r "$APK"
-            echo "::notice title=Emulator smoke::APK installed for $PACKAGE"
-            adb shell am force-stop "$PACKAGE"
-            adb shell am start -W -n "$PACKAGE/.ui.MainActivity"
-            pid="$(adb shell pidof "$PACKAGE" | tr -d '\r')"
-            if [ -z "$pid" ]; then
-              echo "::error title=Emulator smoke::App process did not remain alive after launch."
-              exit 1
-            fi
-            if adb logcat -d -s AndroidRuntime:E | grep -E 'FATAL EXCEPTION|Process: com\.ajstudios\.ajscanpro\.debug'; then
-              echo 'Fatal Android runtime exception detected after APK launch.' >&2
-              exit 1
-            fi
-            echo "::notice title=Emulator smoke::MainActivity launch succeeded; process ID $pid"
+            adb install -r app/build/outputs/apk/debug/app-debug.apk
+            echo "::notice title=Emulator smoke::APK installed for com.ajstudios.ajscanpro.debug"
+            adb shell am force-stop com.ajstudios.ajscanpro.debug
+            adb shell am start -W -n com.ajstudios.ajscanpro.debug/.ui.MainActivity
+            test -n "$(adb shell pidof com.ajstudios.ajscanpro.debug | tr -d '\r')"
+            if adb logcat -d -s AndroidRuntime:E | grep -E 'FATAL EXCEPTION|Process: com\.ajstudios\.ajscanpro\.debug'; then echo 'Fatal Android runtime exception detected after APK launch.'; exit 1; fi
+            echo "::notice title=Emulator smoke::MainActivity launch succeeded for com.ajstudios.ajscanpro.debug"
 
       - name: Run unit tests
         id: tests
