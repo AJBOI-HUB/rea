@@ -1,10 +1,14 @@
 # Test report — AJ Movie AI 1.0.0
 
-Build tested: `android/artifacts/aj-movie-ai-1.0.0-release.apk` (214,295 bytes,
-sha256 `2c10283a24b226eaffc613997b3719473295e0f53547b86c639e8c59c53e92ae`) and
-`aj-movie-ai-1.0.0-debug.apk` (1,074,654 bytes,
-sha256 `7c1eb5a053bbcdcd70d6f1055d1d3af741af3141fd09ef89f644b2256376fb94`), versionCode 1, versionName 1.0.0,
-minSdk 26, targetSdk 34, package `ai.ajmovie.assistant`.
+Build tested: `android/artifacts/aj-movie-ai-1.0.1-release.apk` (222,487 bytes,
+sha256 `4f704fe97034a00a65d3590cc4dcad322af45ecfdb46b745cbd2e99ab0366382`) and
+`aj-movie-ai-1.0.1-debug.apk` (1,086,942 bytes,
+sha256 `5e49cdaf90784f86cd1860f737ef070b90c04ff6d8ffeaff43efb7554af67a15`), versionCode 2,
+versionName 1.0.1, minSdk 26, targetSdk 34, package `ai.ajmovie.assistant`.
+
+> 1.0.1 exists because 1.0.0 shipped a real caption defect: language auto-detect mislabelled short
+> French/Spanish/German sentences, so translated subtitles were requested with the wrong language
+> pair. The bug was found by the pipeline simulation described in §3 — not by the compiler.
 
 **Scope of what was actually executed.** Everything below ran in the build container
 (Linux, JDK 17, no Android device and no emulator: no KVM, no Android SDK, and `dl.google.com`
@@ -34,11 +38,11 @@ AJ Movie AI — core logic tests
 [SRT parsing] [WebVTT parsing] [SRT / VTT serialisation] [Cue timing]
 [Text polishing] [Language detection] [Language catalog] [WAV encoder] [Offline glossary]
 ──────────────────────────────────────────────
-passed=93 failed=0
+passed=149 failed=0
 ALL TESTS PASSED
 ```
 
-93 assertions across the parts that decide whether a caption is correct:
+149 assertions across the parts that decide whether a caption is correct:
 
 | Area | What is asserted |
 | --- | --- |
@@ -51,6 +55,9 @@ ALL TESTS PASSED
 | Language catalog | 81 entries, no duplicate codes, BCP-47 and ISO lookup, provider mapping (`zh-CN`→`zh`), presence of en/fr/es/ar/pt/de/zh/ja/ko/hi/yo/ha/ig, device-STT and translation subsets |
 | WAV encoder | RIFF/WAVE/fmt/data headers, sample rate and data-size fields, RMS of loud signal vs silence |
 | Offline glossary | word translation, unknown word → null, whole-sentence replacement count, definitions, size label |
+| Caption assembly (`core.CaptionAssembler`, the exact code the app runs) | cue creation from a final utterance, cue ids increasing, timings inside the 0.9–6.5 s band, blank results dropped, partial tidying, translation wiring (attach/trim, reject identical text), transcript kept in sync, needs-translation decisions incl. en→en-GB and blank-target cases, auto-detect driving the listen language, `clear()` reset |
+| Caption text (`core.CaptionText`, the exact composition the overlay canvas draws) | ORIGINAL / TRANSLATED / BOTH modes, translation span offsets, fallback to source when no translation, uppercase applied to the translation only, uppercase suppressed for Arabic, live partial rendering, empty cue draws nothing |
+| Detector regressions | the three sentences the simulation caught (`Bonjour, comment allez-vous aujourd'hui ?` → fr-FR, `¿Dónde está la salida de emergencia?` → es-ES, `Wir müssen jetzt gehen, sofort.` → de-DE), deterministic tie-breaking over 50 runs, hint preferred on a genuine tie, hyphen splitting, `ñ` evidence, low-confidence "no evidence" staying with the hint |
 
 Three defects were found and fixed by these tests during development:
 
@@ -64,8 +71,56 @@ Three defects were found and fixed by these tests during development:
    character count instead of being one long unwrapped string. Both are covered by tests.
 4. The test harness itself initially mis-declared `SubtitleAnchor`/`AudioSource` constants; the
    APK verifier (below) now asserts the real constant sets.
+5. **Language auto-detect was broken for short sentences (fixed in 1.0.1).** The simulation in §3
+   printed `(en-US) Bonjour, comment allez-vous aujourd'hui ?` and `(pt-BR) ¿Dónde está la salida…?`.
+   French was tagged English and Spanish was tagged Portuguese, which meant the translator was
+   called with the wrong pair (and en→fr for French text), so non-English dialogue came out
+   untranslated. Cause: function-word lists missed the real words, hyphenated forms
+   (`allez-vous`) counted for nothing, and ties were resolved by `HashMap` iteration order. The
+   detector now splits hyphen/apostrophe forms, adds diacritic evidence, prefers the engine's
+   hint and falls back to a fixed priority order — and the regression tests above lock it in.
 
-## 3. Static APK verification
+## 3. Caption pipeline simulation (no device) — the "do subtitles actually come out" test
+
+Command: `bash scripts/simulate-captions.sh`
+
+It replays scripted speech-engine output through the **real** assembly code (`CaptionAssembler`)
+and the **real** text composition (`CaptionText` — the same function `SubtitleCanvas` calls),
+attaches translations the way `SessionController` does, and prints the caption timeline that would
+be drawn. Four scenarios: phone microphone (EN→FR), auto-detect multilingual, cloud segmenter for
+internal audio (EN→ES), and no translation configured.
+
+```
+A · Phone microphone, on-device English → French
+  [0:01.725 → 0:03.600] (en-US)
+   ▸ We are not going back.
+     [en-US→fr-FR] we are not going back.
+  ...
+B · Auto-detect, three languages in one film (→ English subtitles)
+  [0:02.125 → 0:04.000] (fr-FR)
+   ▸ Bonjour, comment allez-vous aujourd'hui ?
+  [0:06.250 → 0:08.500] (es-ES)
+   ▸ ¿Dónde está la salida de emergencia?
+  [0:11.325 → 0:13.200] (de-DE)
+   ▸ Wir müssen jetzt gehen, sofort.
+  ...
+SIMULATION PASSED — every scenario produced drawable captions
+```
+
+Asserted per scenario: partials are drawable and not oversized, every final utterance produces a
+cue, cue duration stays in a sane band, cues are ordered and non-overlapping, every mode of
+`CaptionText` composes non-empty text with an in-bounds translation span, `SubtitleFormats.cueAt`
+finds each cue inside its own window (this is what the player uses), and the SRT export
+round-trips text-for-text.
+
+Translation text in the simulation is produced by a clearly marked stub (`[en-US→fr-FR] …`)
+because the harness has no network or API keys — the goal is to prove the plumbing, not
+translation quality. That is also why the harness found the detector bug above.
+
+**Still not covered by the simulation:** the actual rendering of the overlay window on a real
+compositor, the platform recogniser's output, and network providers.
+
+## 4. Static APK verification
 
 Command: `python3 scripts/verify-apk.py artifacts/aj-movie-ai-1.0.0-<variant>.apk …/android.jar`
 
@@ -81,11 +136,12 @@ Verifying artifacts/aj-movie-ai-1.0.0-release.apk
                                      PASS  dex contains FloatingAssistantService
   PASS  enum constants intact: EngineMode / AudioSource / SubtitleMode / SubtitleAnchor
   PASS  all framework references resolve
-  INFO  dex: 249 classes/2152 methods
+  INFO  dex: 255 classes/2222 methods
 VERIFICATION PASSED (23 checks)
 ```
 
-Same 23 checks pass on the debug APK (1470 classes / 15,725 methods). What this proves:
+Same 23 checks pass on the debug APK (1492 classes / 15,830 methods; release: 255 classes /
+2,222 methods). What this proves:
 
 * the manifest is well-formed and every component it declares still exists after R8;
 * the shipped package/permissions/signing are what the documentation claims;
@@ -108,7 +164,7 @@ Additional manual checks:
 | Code audit for min-SDK violations | PASS — `WindowInsets` APIs gated at API 30, `AudioPlaybackCapture` at API 29, `MediaStore.Downloads` at API 29, `startForeground(id, notif, type)` at API 29; `PendingIntent` flags immutable on API 23+ |
 | Code audit for crash paths | PASS — null-uri launch, surface-not-ready, unwritable file and missing-provider paths all resolve to a message instead of an exception |
 
-## 4. Not executed — and why
+## 5. Not executed — and why
 
 | Not tested | Reason | Consequence |
 | --- | --- | --- |
@@ -121,7 +177,7 @@ Additional manual checks:
 The APK is structurally valid, signed and installable — but "it installs and launches correctly"
 is a claim only a device can support, so it is not made here.
 
-## 5. How to finish testing on a device (10 minutes)
+## 6. How to finish testing on a device (10 minutes)
 
 ```bash
 adb install -r android/artifacts/aj-movie-ai-1.0.0-release.apk
@@ -130,6 +186,8 @@ adb logcat -c && adb logcat -s AJMovieAI:V AndroidRuntime:E
 ```
 
 1. Onboarding → grant overlay + microphone.
+1b. **Home → "Test captions on screen"** — four captions must appear over the launcher. This is
+   the fastest way to confirm the overlay renders; it needs no microphone and no film.
 2. Floating setup → *Start floating assistant*; confirm the bubble appears over the launcher.
 3. Long-press the bubble → captions toggle; the bubble should glow.
 4. Play any video out loud → captions appear; check latency and line breaks.

@@ -1,11 +1,14 @@
 package ai.ajmovie.assistant.tests
 
 import ai.ajmovie.assistant.capture.WavEncoder
+import ai.ajmovie.assistant.core.CaptionAssembler
+import ai.ajmovie.assistant.core.CaptionText
 import ai.ajmovie.assistant.core.Glossary
 import ai.ajmovie.assistant.core.LanguageCatalog
 import ai.ajmovie.assistant.core.LanguageDetector
 import ai.ajmovie.assistant.core.SubtitleCue
 import ai.ajmovie.assistant.core.SubtitleFormats
+import ai.ajmovie.assistant.core.SubtitleMode
 import ai.ajmovie.assistant.core.TextPolish
 
 /**
@@ -37,6 +40,9 @@ private fun section(title: String) = println("\n[$title]")
 fun main() {
     println("AJ Movie AI — core logic tests")
 
+    testCaptionAssembler()
+    testCaptionText()
+    testDetectorRegressions()
     testSrtParsing()
     testVttParsing()
     testSerialisation()
@@ -55,6 +61,140 @@ fun main() {
         kotlin.system.exitProcess(1)
     }
     println("ALL TESTS PASSED")
+}
+
+
+// ------------------------------------------------------- caption assembly / rendering
+private fun testCaptionAssembler() {
+    section("Caption assembly")
+    val start = 1_700_000_000_000L
+    val asm = CaptionAssembler(start, { "en-US" }, { "fr-FR" }, { false })
+
+    checkEq("partial is tidied", "Hello there.", asm.partial("hello there"))
+    check("blank partial ignored", asm.partial("   ").isEmpty())
+    checkEq("nothing captured yet", 0, asm.cueCount())
+
+    val first = asm.final("we are not going back", null, start + 3_000)
+    check("first cue created", first != null)
+    checkEq("cue text polished", "We are not going back.", first?.text)
+    checkEq("cue ends at capture time", 3_000L, first?.endMs)
+    check("cue has a drawable duration", (first!!.endMs - first.startMs) in 900..6500)
+    checkEq("cue language from engine", "en-US", first.lang)
+    checkEq("cue id starts at 1", 1L, first.id)
+
+    val second = asm.final("not this time", "en-US", start + 7_000)
+    check("second cue created", second != null)
+    check("ids increase", second!!.id > first.id)
+    check("captions stay ordered", second.startMs >= first.startMs)
+    checkEq("transcript holds both", 2, asm.cueCount())
+    check("blank final ignored", asm.final("  ", null, start + 8_000) == null)
+
+    // translation wiring, exactly as SessionController does it
+    check("needs translation en→fr", asm.needsTranslation(first))
+    val updated = asm.withTranslation(first, "  Nous ne reviendrons pas.  ")
+    checkEq("translation attached and trimmed", "Nous ne reviendrons pas.", updated?.translation)
+    checkEq("transcript updated in place", "Nous ne reviendrons pas.", asm.transcript()[0].translation)
+    check("identical text is not a translation", asm.withTranslation(first, first.text) == null)
+    check("blank translation ignored", asm.withTranslation(first, "   ") == null)
+
+    // display modes
+    checkEq("both mode draws two lines", 2, asm.displayLines(updated, SubtitleMode.BOTH).size)
+    checkEq("translated mode draws one line", "Nous ne reviendrons pas.",
+        asm.displayLines(updated, SubtitleMode.TRANSLATED).single())
+    checkEq("original mode draws the source", "We are not going back.",
+        asm.displayLines(updated, SubtitleMode.ORIGINAL).single())
+    checkEq("translated mode falls back to source", listOf("We are not going back."),
+        asm.displayLines(first, SubtitleMode.TRANSLATED))
+
+    // same-language sessions must not call the translator
+    val sameAsm = CaptionAssembler(start, { "en-US" }, { "en-GB" }, { false })
+    val sameCue = sameAsm.final("hello there", "en-US", start + 2_000)!!
+    check("en→en-GB is not translated", !sameAsm.needsTranslation(sameCue))
+
+    // no target language configured
+    val noTarget = CaptionAssembler(start, { "en-US" }, { "" }, { false })
+    check("blank target never translates", !noTarget.needsTranslation(noTarget.final("hi", null, start + 1_500)!!))
+
+    // auto-detect drives the listening language
+    val auto = CaptionAssembler(start, { "en-US" }, { "en-US" }, { true })
+    val french = auto.final("Bonjour, comment allez-vous aujourd'hui ?", null, start + 4_000)!!
+    checkEq("auto-detect labels french", "fr-FR", french.lang)
+    check("auto-detect switches the listen language", auto.listenLanguage().startsWith("fr"))
+    check("detected language exposed", auto.detectedLanguage != null)
+
+    // reset
+    auto.clear()
+    checkEq("clear empties the transcript", 0, auto.cueCount())
+    check("clear resets detection", auto.detectedLanguage == null)
+}
+
+private fun testCaptionText() {
+    section("Caption text composition")
+    val cue = SubtitleCue(
+        id = 1, startMs = 0, endMs = 2_000,
+        text = "We are not going back.", translation = "Nous ne reviendrons pas.", lang = "en-US"
+    )
+
+    val both = CaptionText.compose(cue, null, SubtitleMode.BOTH, uppercaseTranslation = false)
+    checkEq("both: source first", "We are not going back.", both.lines[0])
+    checkEq("both: translation second", "Nous ne reviendrons pas.", both.lines[1])
+    checkEq("both: translation span start", "We are not going back.\n".length, both.translationStart)
+    checkEq("both: translation span end", both.text.length, both.translationEnd)
+    check("both: hasTranslation", both.hasTranslation)
+    checkEq("both: exactly two lines", 2, both.lines.size)
+
+    checkEq("original mode", "We are not going back.", CaptionText.compose(cue, null, SubtitleMode.ORIGINAL).text)
+    checkEq("translated mode", "Nous ne reviendrons pas.", CaptionText.compose(cue, null, SubtitleMode.TRANSLATED).text)
+
+    val noTranslation = cue.copy(translation = null)
+    checkEq("translated falls back", "We are not going back.",
+        CaptionText.compose(noTranslation, null, SubtitleMode.TRANSLATED).text)
+    check("both without translation draws one line",
+        CaptionText.compose(noTranslation, null, SubtitleMode.BOTH).lines.size == 1)
+
+    val upper = CaptionText.compose(cue, null, SubtitleMode.BOTH, uppercaseTranslation = true)
+    checkEq("uppercase applies to translation", "NOUS NE REVIENDRONS PAS.", upper.lines[1])
+    checkEq("uppercase leaves source alone", "We are not going back.", upper.lines[0])
+
+    val arabic = SubtitleCue(
+        id = 2, startMs = 0, endMs = 1_500,
+        text = "Bonjour", translation = "مرحبا بكم", lang = "ar-SA"
+    )
+    checkEq("uppercase suppressed for arabic", "مرحبا بكم",
+        CaptionText.compose(arabic, null, SubtitleMode.TRANSLATED, uppercaseTranslation = true).text)
+
+    checkEq("live partial renders", "Hello there.", CaptionText.compose(null, "Hello there.").text)
+    check("empty cue draws nothing", CaptionText.compose(null, null).text.isEmpty())
+    checkEq("empty cue has no lines", 0, CaptionText.compose(null, null).lines.size)
+}
+
+private fun testDetectorRegressions() {
+    section("Detector regressions (from the caption simulation)")
+    // These three sentences used to be mislabelled, which made the app request
+    // translations with the wrong language pair and left foreign dialogue untranslated.
+    val french = LanguageDetector.detect("Bonjour, comment allez-vous aujourd'hui ?", "en-US")
+    checkEq("french short sentence", "fr-FR", french.bcp47)
+    val spanish = LanguageDetector.detect("¿Dónde está la salida de emergencia?", "en-US")
+    checkEq("spanish question", "es-ES", spanish.bcp47)
+    val german = LanguageDetector.detect("Wir müssen jetzt gehen, sofort.", "en-US")
+    checkEq("german sentence", "de-DE", german.bcp47)
+    checkEq("english unaffected", "en-US", LanguageDetector.detect("Everything is going to be fine.", "en-US").bcp47)
+
+    // Ties used to be resolved by HashMap iteration order (non-deterministic).
+    val first = LanguageDetector.detect("está", "en-US").bcp47
+    var stable = true
+    repeat(50) { if (LanguageDetector.detect("está", "en-US").bcp47 != first) stable = false }
+    check("tie-breaking is deterministic", stable, first)
+    checkEq("tie prefers the engine's hint", "pt-BR", LanguageDetector.detect("está", "pt-BR").bcp47)
+
+    // Hyphenated / elided forms must still vote.
+    checkEq("hyphen split aids french", "fr-FR", LanguageDetector.detect("allez-vous bien", "en-US").bcp47)
+    // Diacritics break otherwise-even scores.
+    checkEq("ñ means spanish", "es-ES", LanguageDetector.detect("mañana", "en-US").bcp47)
+    // No evidence at all keeps the hint and reports low confidence.
+    val none = LanguageDetector.detect("xyzzy plugh", "de-DE")
+    checkEq("no evidence keeps hint", "de-DE", none.bcp47)
+    check("no evidence is low confidence", none.confidence < 0.4f, none.confidence.toString())
 }
 
 // --------------------------------------------------------------------- SRT / VTT

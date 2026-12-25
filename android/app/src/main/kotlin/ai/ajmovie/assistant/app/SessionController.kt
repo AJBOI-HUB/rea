@@ -8,6 +8,7 @@ import ai.ajmovie.assistant.ai.TranslationResult
 import ai.ajmovie.assistant.ai.TranslationService
 import ai.ajmovie.assistant.core.ALog
 import ai.ajmovie.assistant.core.AudioSource
+import ai.ajmovie.assistant.core.CaptionAssembler
 import ai.ajmovie.assistant.core.EngineMode
 import ai.ajmovie.assistant.core.EngineStatus
 import ai.ajmovie.assistant.core.LanguageCatalog
@@ -53,9 +54,30 @@ object SessionController {
     private var translator: TranslationService? = null
     private var appContext: Context? = null
 
-    private val sessionCues = CopyOnWriteArrayList<SubtitleCue>()
+    private var assembler: CaptionAssembler? = null
     private var sessionStartedAt = 0L
-    private var lastDetectedLanguage: String? = null
+
+    // Silence watchdog: a muted microphone (another app holding it, a background-start that
+    // Android silently restricted, a broken input route) used to look exactly like "the
+    // app does nothing". Track when audio last produced any energy.
+    private var lastSignalAt = 0L
+    private var silenceWarned = false
+    private val watchdog = object : Runnable {
+        override fun run() {
+            if (!running.get()) return
+            val silentFor = System.currentTimeMillis() - lastSignalAt
+            if (Prefs.audioSource == AudioSource.MIC && silentFor > 7000L && !silenceWarned) {
+                silenceWarned = true
+                val msg = "Microphone has been silent for ${silentFor / 1000}s. Either nothing is " +
+                    "playing, another app is holding the microphone, or Android blocked the " +
+                    "microphone for a background start — open AJ Movie AI and press Start captions " +
+                    "there, then go back to your film."
+                ALog.w("Session", msg)
+                publish(status.copy(error = msg, detail = "Microphone silent"))
+            }
+            main.postDelayed(this, 3000L)
+        }
+    }
 
     @Volatile private var status = EngineStatus()
 
@@ -74,21 +96,22 @@ object SessionController {
 
     fun statusSnapshot(): EngineStatus = status
 
-    fun sessionTranscript(): List<SubtitleCue> = sessionCues.toList()
+    fun sessionTranscript(): List<SubtitleCue> = assembler?.transcript() ?: emptyList()
 
     fun sessionTrack(): SubtitleTrack? {
-        if (sessionCues.isEmpty()) return null
+        val cues = sessionTranscript()
+        if (cues.isEmpty()) return null
         return SubtitleTrack(
             id = "session_$sessionStartedAt",
             title = "Live session · ${java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.getDefault()).format(java.util.Date(sessionStartedAt))}",
-            cues = sessionCues.toList(),
+            cues = cues,
             createdAt = sessionStartedAt,
             origin = "live"
         )
     }
 
     fun clearTranscript() {
-        sessionCues.clear()
+        assembler?.clear()
         cueSeq.set(1)
     }
 
@@ -101,8 +124,16 @@ object SessionController {
         appContext = context.applicationContext
         val ctx = appContext ?: return false
         sessionStartedAt = System.currentTimeMillis()
-        lastDetectedLanguage = null
-        clearTranscript()
+        assembler = CaptionAssembler(
+            sessionStartMs = sessionStartedAt,
+            sourceLanguage = { Prefs.sourceLang },
+            targetLanguage = { Prefs.targetLang },
+            autoDetect = { Prefs.autoDetect }
+        )
+        lastSignalAt = sessionStartedAt
+        silenceWarned = false
+        main.removeCallbacks(watchdog)
+        main.postDelayed(watchdog, 3000L)
 
         val source = Prefs.audioSource
         var engineMode = Prefs.engineMode
@@ -182,10 +213,11 @@ object SessionController {
         runCatching { stt?.stop() }
         stt = null
         running.set(false)
+        main.removeCallbacks(watchdog)
         translator?.shutdown()
         translator = null
         publish(status.copy(running = false, detail = "Stopped", level = 0f, error = null))
-        ALog.d("Session", "stopped, ${sessionCues.size} cues captured")
+        ALog.d("Session", "stopped, ${assembler?.cueCount() ?: 0} cues captured")
     }
 
     fun setSubtitlesPaused(paused: Boolean) {
@@ -202,11 +234,8 @@ object SessionController {
     }
 
     // ------------------------------------------------------------------ helpers
-    private fun effectiveSourceLanguage(): String {
-        val configured = Prefs.sourceLang
-        if (Prefs.autoDetect && lastDetectedLanguage != null) return lastDetectedLanguage!!
-        return configured.ifBlank { "en-US" }
-    }
+    private fun effectiveSourceLanguage(): String =
+        assembler?.listenLanguage() ?: Prefs.sourceLang.ifBlank { "en-US" }
 
     private fun publish(newStatus: EngineStatus) {
         status = newStatus
@@ -215,44 +244,29 @@ object SessionController {
 
     private val sttCallback = object : SttProvider.Callback {
         override fun onPartial(text: String) {
-            main.post {
-                val polished = TextPolish.tidySentence(text, Prefs.sourceLang)
-                listeners.forEach { runCatching { it.onPartial(polished) } }
-            }
+            val shown = assembler?.partial(text).orEmpty()
+            if (shown.isBlank()) return
+            lastSignalAt = System.currentTimeMillis()
+            main.post { listeners.forEach { runCatching { it.onPartial(shown) } } }
         }
 
         override fun onFinal(text: String, languageCode: String?, capturedAtMs: Long) {
-            if (text.isBlank()) return
-            val sourceLang = languageCode ?: Prefs.sourceLang
-            if (Prefs.autoDetect) {
-                val detected = LanguageDetector.detect(text, sourceLang)
-                lastDetectedLanguage = detected.bcp47
-                publish(status.copy(detectedLanguage = detected.bcp47))
-            }
-            val polished = TextPolish.tidySentence(text, sourceLang)
-            val endMs = (capturedAtMs - sessionStartedAt).coerceAtLeast(0)
-            val durationMs = TextPolish.estimateDurationMs(polished)
-            val cue = SubtitleCue(
-                id = cueSeq.getAndIncrement(),
-                startMs = (endMs - durationMs).coerceAtLeast(0),
-                endMs = endMs,
-                text = polished,
-                translation = null,
-                lang = lastDetectedLanguage ?: sourceLang
-            )
-            sessionCues.add(cue)
+            lastSignalAt = System.currentTimeMillis()
+            val engine = assembler ?: return
+            val cue = engine.final(text, languageCode, capturedAtMs) ?: return
+            val count = engine.cueCount()
             publish(
                 status.copy(
-                    captionsThisSession = sessionCues.size,
-                    detail = "Live · ${sessionCues.size} captions",
+                    captionsThisSession = count,
+                    detail = "Live · $count captions",
+                    detectedLanguage = engine.detectedLanguage,
                     level = status.level
                 )
             )
             main.post { listeners.forEach { runCatching { it.onCue(cue) } } }
 
-            val target = Prefs.targetLang
-            if (target.isNotBlank() && !LanguageDetector.sameLanguage(cue.lang, target)) {
-                translator?.translateAsync(polished, cue.lang ?: sourceLang, target) { result ->
+            if (engine.needsTranslation(cue)) {
+                translator?.translateAsync(cue.text, cue.lang ?: Prefs.sourceLang, Prefs.targetLang) { result ->
                     applyTranslation(cue, result)
                 }
             }
@@ -261,6 +275,7 @@ object SessionController {
         override fun onLevel(level: Float) {
             // Level updates are frequent; only mirror to listeners (overlay meter), not to
             // the full status object, to avoid spamming the UI.
+            if (level > 0.03f) lastSignalAt = System.currentTimeMillis()
             status = status.copy(level = level)
             main.post { listeners.forEach { runCatching { it.onStatusChanged(status) } } }
         }
@@ -283,16 +298,13 @@ object SessionController {
     }
 
     private fun applyTranslation(cue: SubtitleCue, result: TranslationResult) {
-        val updated = cue.copy(
-            translation = if (result.error == null || !result.text.equals(cue.text, true)) result.text else null
-        )
-        if (updated.translation == null) {
+        val engine = assembler ?: return
+        val updated = engine.withTranslation(cue, result.text, result.error)
+        if (updated == null) {
             ALog.w("Session", "translation unavailable: ${result.error}")
             publish(status.copy(error = "Translation unavailable: ${result.error}"))
             return
         }
-        val idx = sessionCues.indexOfFirst { it.id == cue.id }
-        if (idx >= 0) sessionCues[idx] = updated
         main.post { listeners.forEach { runCatching { it.onCue(updated) } } }
     }
 
@@ -304,7 +316,7 @@ object SessionController {
         sb.append("${status.audioSource.name} · ")
         sb.append(java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault()).format(java.util.Date(sessionStartedAt)))
         sb.append("\n\n")
-        sessionCues.forEach { cue ->
+        sessionTranscript().forEach { cue ->
             val text = if (translated) cue.translation ?: cue.text else cue.text
             sb.append('[').append(ai.ajmovie.assistant.core.SubtitleFormats.fmtSrt(cue.startMs)).append("] ")
             sb.append(text).append('\n')

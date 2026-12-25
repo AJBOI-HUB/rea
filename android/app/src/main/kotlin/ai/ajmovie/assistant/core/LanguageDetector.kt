@@ -3,38 +3,125 @@ package ai.ajmovie.assistant.core
 /**
  * Heuristic spoken-language detection.
  *
- * Two real strategies, no fake magic:
+ * Three real strategies, no fake magic:
  *  1. Script detection — decisive for Arabic, Cyrillic, Han, Devanagari, Hangul, Greek,
- *     Hebrew, Thai, Bengali, Tamil... Unicode ranges are authoritative.
- *  2. Stop-word scoring for Latin-script languages (English, French, Spanish, German,
- *     Portuguese, Italian, Dutch, Indonesian, Turkish, Swahili, Yoruba, Hausa, Igbo...).
+ *     Hebrew, Thai, Bengali, Tamil… Unicode ranges are authoritative.
+ *  2. Function-word scoring for Latin-script languages (English, French, Spanish, German,
+ *     Portuguese, Italian, Dutch, Indonesian, Turkish, Swahili, Yoruba, Hausa, Igbo…), splitting
+ *     hyphenated and elided forms so "allez-vous" votes for French and "aujourd'hui" too.
+ *  3. Diacritic evidence as a tie-breaker (ñ → Spanish, ã/õ → Portuguese, ß → German,
+ *     ğ/ş/ı → Turkish, ø → Nordic, ő/ű → Hungarian, ș/ț → Romanian…).
  *
- * Cloud providers can do better (Whisper returns a language), and when a provider result
- * is available it wins; this detector is the offline/free fallback and the tie-breaker for
- * the "Auto" source-language mode.
+ * Ties are broken deterministically — the language the engine was already listening for wins,
+ * otherwise a fixed priority order does. Nothing is left to HashMap iteration order, which is
+ * what used to make identical Spanish/Portuguese evidence resolve differently between runs.
+ *
+ * Cloud providers can do better (Whisper returns a language); when a provider reports one it
+ * wins and this detector is only the offline/free fallback and the tie-breaker for auto mode.
  */
 object LanguageDetector {
 
     data class Result(val bcp47: String, val confidence: Float, val reason: String)
 
     private val stopWords: Map<String, List<String>> = mapOf(
-        "en" to listOf("the", "and", "you", "that", "it's", "what", "this", "for", "have", "with", "was", "not", "don't", "there", "just"),
-        "fr" to listOf("le", "les", "des", "et", "est", "vous", "nous", "que", "pas", "dans", "pour", "avec", "qui", "cette", "mais"),
-        "es" to listOf("el", "los", "las", "que", "una", "por", "con", "pero", "para", "está", "como", "muy", "estoy", "tiene", "este"),
-        "pt" to listOf("você", "não", "uma", "para", "com", "isso", "está", "muito", "obrigado", "então", "aqui", "agora", "também", "porque"),
-        "de" to listOf("und", "der", "die", "das", "nicht", "ist", "ich", "sie", "wir", "mit", "aber", "auch", "dass", "noch", "wie"),
-        "it" to listOf("che", "non", "per", "con", "una", "sono", "questo", "della", "anche", "come", "più", "molto", "essere", "bene"),
-        "nl" to listOf("het", "een", "niet", "van", "dat", "wat", "maar", "ook", "voor", "met", "zijn", "weet", "goed", "hier"),
-        "id" to listOf("yang", "dan", "tidak", "untuk", "dengan", "ini", "itu", "kamu", "saya", "dari", "akan", "bisa", "sudah"),
-        "tr" to listOf("ve", "bir", "bu", "için", "ile", "değil", "çok", "ben", "sen", "ama", "daha", "gibi", "ne", "var"),
-        "sw" to listOf("na", "ya", "kwa", "ni", "hii", "yake", "wewe", "mimi", "sana", "kwamba", "lakini", "sasa", "hapa"),
-        "yo" to listOf("ni", "ati", "ṣe", "kí", "mo", "fun", "ọmọ", "bá", "jẹ", "nkan", "ọ", "ẹni", "bí", "sí", "kò"),
-        "ha" to listOf("da", "na", "ka", "ba", "ya", "ne", "ce", "shi", "wannan", "yana", "muna", "kuma", "ba", "naka"),
-        "ig" to listOf("na", "ka", "ọ", "nke", "ya", "m", "anyị", "gị", "ihe", "bụ", "nwere", "ya", "ebe", "ụfọdụ"),
-        "sv" to listOf("och", "jag", "det", "att", "är", "för", "med", "inte", "som", "han", "hon", "vi", "kan"),
-        "pl" to listOf("nie", "jest", "się", "tak", "jak", "ale", "dla", "tylko", "jestem", "bardzo", "może"),
-        "vi" to listOf("và", "của", "không", "một", "những", "này", "được", "người", "trong", "với", "anh", "em"),
-        "tl" to listOf("ang", "ng", "sa", "na", "ako", "ikaw", "hindi", "naman", "para", "kung", "siya", "tayo")
+        "en" to listOf(
+            "the", "and", "you", "that", "what", "this", "for", "have", "with", "was", "not",
+            "there", "just", "they", "from", "your", "are", "his", "her", "but", "would",
+            "going", "know", "think", "want", "well", "right", "yeah", "okay", "please"
+        ),
+        "fr" to listOf(
+            "le", "les", "des", "et", "est", "vous", "nous", "que", "pas", "dans", "pour",
+            "avec", "qui", "cette", "mais", "bonjour", "merci", "oui", "comment", "tout",
+            "bien", "très", "encore", "jamais", "rien", "ici", "maintenant", "alors", "donc",
+            "parce", "quand", "aujourd", "hui", "allez", "va", "moi", "toi", "son", "ses",
+            "être", "avoir", "fait", "dire", "peut", "n'est", "c'est", "d'accord"
+        ),
+        "es" to listOf(
+            "el", "los", "las", "que", "una", "por", "con", "pero", "para", "está", "como",
+            "muy", "estoy", "tiene", "este", "dónde", "donde", "aquí", "ahora", "también",
+            "porque", "bueno", "hola", "gracias", "sí", "nada", "nunca", "siempre", "qué",
+            "cómo", "cuándo", "nosotros", "usted", "ustedes", "voy", "vas", "estamos", "hay"
+        ),
+        "pt" to listOf(
+            "você", "não", "uma", "para", "com", "isso", "está", "muito", "obrigado", "então",
+            "aqui", "agora", "também", "porque", "bom", "oi", "nada", "nunca", "sempre",
+            "onde", "quando", "como", "nós", "eles", "elas", "estou", "vamos", "tem", "foi"
+        ),
+        "de" to listOf(
+            "und", "der", "die", "das", "nicht", "ist", "ich", "sie", "wir", "mit", "aber",
+            "auch", "dass", "noch", "wie", "haben", "werden", "können", "müssen", "jetzt",
+            "sofort", "gut", "danke", "bitte", "was", "wo", "wann", "warum", "ein", "eine",
+            "mein", "dein", "hier", "immer", "nie", "doch", "schon", "gehen", "kommen"
+        ),
+        "it" to listOf(
+            "che", "non", "per", "con", "una", "sono", "questo", "della", "anche", "come",
+            "più", "molto", "essere", "bene", "ciao", "grazie", "sì", "adesso", "perché",
+            "quando", "dove", "noi", "loro", "mio", "tuo", "fare", "andare", "venire"
+        ),
+        "nl" to listOf(
+            "het", "een", "niet", "van", "dat", "wat", "maar", "ook", "voor", "met", "zijn",
+            "weet", "goed", "hier", "ik", "jij", "wij", "natuurlijk", "als", "dan", "nu"
+        ),
+        "id" to listOf(
+            "yang", "dan", "tidak", "untuk", "dengan", "ini", "itu", "kamu", "saya", "dari",
+            "akan", "bisa", "sudah", "apa", "kenapa", "bagaimana", "sekarang", "juga", "kita"
+        ),
+        "tr" to listOf(
+            "ve", "bir", "bu", "için", "ile", "değil", "çok", "ben", "sen", "ama", "daha",
+            "gibi", "ne", "var", "şimdi", "tamam", "nasıl", "neden", "nerede", "teşekkür"
+        ),
+        "sw" to listOf(
+            "na", "ya", "kwa", "ni", "hii", "yake", "wewe", "mimi", "sana", "kwamba",
+            "lakini", "sasa", "hapa", "vile", "nini", "kweli", "asante", "habari"
+        ),
+        "yo" to listOf(
+            "ni", "ati", "ṣe", "kí", "mo", "fun", "ọmọ", "bá", "jẹ", "nkan", "ọ", "ẹni",
+            "bí", "sí", "kò", "pe", "náà", "wọn", "ẹ̀", "rà", "lọ", "wá", "jẹ́", "ń"
+        ),
+        "ha" to listOf(
+            "da", "na", "ka", "ba", "ya", "ne", "ce", "shi", "wannan", "yana", "muna",
+            "kuma", "naka", "ina", "yaya", "me", "yasa", "madalla", "sannu"
+        ),
+        "ig" to listOf(
+            "na", "ka", "ọ", "nke", "ya", "m", "anyị", "gị", "ihe", "bụ", "nwere", "ebe",
+            "ụfọdụ", "gịnị", "maka", "ugbu", "a", "daalụ", "ndewo"
+        ),
+        "sv" to listOf(
+            "och", "jag", "det", "att", "är", "för", "med", "inte", "som", "han", "hon",
+            "vi", "kan", "nu", "här", "bra", "tack", "varför"
+        ),
+        "pl" to listOf(
+            "nie", "jest", "się", "tak", "jak", "ale", "dla", "tylko", "jestem", "bardzo",
+            "może", "teraz", "tutaj", "dziękuję", "proszę", "gdzie", "kiedy", "dlaczego"
+        ),
+        "vi" to listOf(
+            "và", "của", "không", "một", "những", "này", "được", "người", "trong", "với",
+            "anh", "em", "tôi", "bạn", "đi", "đến", "bây", "giờ", "cảm", "ơn"
+        ),
+        "tl" to listOf(
+            "ang", "ng", "sa", "na", "ako", "ikaw", "hindi", "naman", "para", "kung",
+            "siya", "tayo", "salamat", "kumusta", "bakit", "ngayon"
+        )
+    )
+
+    /** Diacritics that strongly suggest one language (used only to break ties). */
+    private val diacriticCues: Map<Char, String> = mapOf(
+        'ñ' to "es", '¿' to "es", '¡' to "es",
+        'ã' to "pt", 'õ' to "pt",
+        'ß' to "de", 'ä' to "de", 'ö' to "de", 'ü' to "de",
+        'ğ' to "tr", 'ş' to "tr", 'ı' to "tr",
+        'ą' to "pl", 'ę' to "pl", 'ł' to "pl", 'ż' to "pl", 'ś' to "pl",
+        'ő' to "hu", 'ű' to "hu",
+        'ș' to "ro", 'ț' to "ro",
+        'ě' to "cs", 'ř' to "cs", 'ů' to "cs",
+        'ø' to "da", 'å' to "sv",
+        'è' to "fr", 'ê' to "fr", 'œ' to "fr", 'à' to "fr", 'ù' to "fr"
+    )
+
+    /** Deterministic tie-break order; replaces relying on map iteration order. */
+    private val priority = listOf(
+        "en", "es", "fr", "pt", "de", "it", "nl", "tr", "sv", "pl", "id", "vi", "tl", "sw",
+        "yo", "ha", "ig", "cs", "da", "no", "hu", "ro"
     )
 
     /** Languages whose script makes the answer unambiguous. */
@@ -65,13 +152,16 @@ object LanguageDetector {
 
     /**
      * Detect from recognised text. [recentDeviceLanguage] tips the scales when the text
-     * is ambiguous (only Latin characters, very few stop-words).
+     * is ambiguous (only Latin characters, very few function words) or when two languages
+     * score identically — which is the common case for short utterances.
      */
     fun detect(text: String, recentDeviceLanguage: String? = null): Result {
-        val cleaned = text.lowercase().filter { it.isLetter() || it == '\'' || it.isWhitespace() }
+        val hintIso = recentDeviceLanguage?.let { LanguageCatalog.toIso(it) }?.substringBefore('-')
+        val cleaned = text.lowercase().filter { it.isLetter() || it == '\'' || it == '-' || it.isWhitespace() }
         if (cleaned.isBlank()) {
             return Result(recentDeviceLanguage ?: "en-US", 0.2f, "no text")
         }
+
         // 1) script evidence
         for ((range, code, reason) in scriptRanges) {
             val count = text.count { it in range }
@@ -79,27 +169,73 @@ object LanguageDetector {
                 return Result(code, 0.95f, reason)
             }
         }
-        // 2) stop-word scoring
-        val tokens = cleaned.split(Regex("\\s+")).filter { it.isNotBlank() }
+
+        // 2) function-word scoring, splitting "allez-vous" and "aujourd'hui"
+        val tokens = cleaned.split(Regex("[\\s\\-']+"))
+            .map { it.trim() }
+            .filter { it.isNotBlank() }
         if (tokens.isEmpty()) return Result(recentDeviceLanguage ?: "en-US", 0.2f, "no tokens")
-        val scores = HashMap<String, Int>()
+
+        val scores = LinkedHashMap<String, Int>()
+        stopWords.keys.forEach { scores[it] = 0 }
         for ((lang, words) in stopWords) {
             var score = 0
-            for (t in tokens) {
-                for (w in words) {
-                    if (t == w) score += 3
-                    else if (w.length > 3 && t.startsWith(w)) score += 1
+            for (token in tokens) {
+                for (word in words) {
+                    when {
+                        token == word -> score += 3
+                        word.length > 3 && token.startsWith(word) -> score += 1
+                    }
                 }
             }
             scores[lang] = score
         }
-        val best = scores.maxByOrNull { it.value }
-        if (best != null && best.value > 0) {
-            val confidence = (best.value.toFloat() / (tokens.size * 2f)).coerceIn(0.35f, 0.92f)
-            return Result(bcp47ForIso(best.key, recentDeviceLanguage), confidence, "stop-word score ${best.value}")
+
+        // 3) diacritics break ties
+        val diacriticScore = HashMap<String, Int>()
+        for (ch in text.lowercase()) {
+            val lang = diacriticCues[ch] ?: continue
+            diacriticScore[lang] = (diacriticScore[lang] ?: 0) + 1
         }
-        // 3) nothing conclusive
-        return Result(recentDeviceLanguage ?: "en-US", 0.3f, "no distinctive markers")
+
+        val best = scores.values.maxOrNull() ?: 0
+        if (best == 0 && diacriticScore.isEmpty()) {
+            return Result(recentDeviceLanguage ?: "en-US", 0.3f, "no distinctive markers")
+        }
+
+        // When no function word matched, only languages supported by diacritics are candidates —
+        // otherwise every language ties at zero and the hint would win by accident.
+        val candidates: MutableSet<String> = if (best > 0) {
+            scores.filterValues { it == best }.keys.toMutableSet()
+        } else {
+            diacriticScore.keys.toMutableSet()
+        }
+
+        // Deterministic choice: the hint wins if it has the top score, then diacritic support,
+        // then a fixed priority order.
+        val chosen = when {
+            hintIso != null && candidates.contains(hintIso) -> hintIso
+            candidates.size == 1 -> candidates.first()
+            else -> {
+                val withDiacritics = candidates.filter { (diacriticScore[it] ?: 0) > 0 }
+                val pool = withDiacritics.ifEmpty { candidates }
+                pool.sortedBy { iso -> priority.indexOf(iso).let { if (it < 0) Int.MAX_VALUE else it } }
+                    .firstOrNull() ?: candidates.first()
+            }
+        }
+
+        val evidence = best + (diacriticScore[chosen] ?: 0)
+        val confidence = (evidence.toFloat() / (tokens.size * 2f)).coerceIn(
+            if (best > 0) 0.45f else 0.3f,
+            0.92f
+        )
+        val reason = buildString {
+            append("word score $best")
+            val d = diacriticScore[chosen] ?: 0
+            if (d > 0) append(", $d diacritic cue(s)")
+            if (candidates.size > 1) append(", tie among ${candidates.joinToString("/")}")
+        }
+        return Result(bcp47ForIso(chosen, recentDeviceLanguage), confidence, reason)
     }
 
     private fun bcp47ForIso(iso: String, hint: String?): String {
@@ -110,6 +246,6 @@ object LanguageDetector {
     /** Fast yes/no used to decide whether translation is required. */
     fun sameLanguage(a: String?, b: String?): Boolean {
         if (a.isNullOrEmpty() || b.isNullOrEmpty()) return false
-        return LanguageCatalog.toIso(a) == LanguageCatalog.toIso(b).substringBefore('-')
+        return LanguageCatalog.toIso(a) == LanguageCatalog.toIso(b)
     }
 }

@@ -36,16 +36,40 @@ watching something in a language you do not speak.
 
 | Artifact | Where | Notes |
 | --- | --- | --- |
-| **Release APK (R8-minified, signed)** | [`android/artifacts/aj-movie-ai-1.0.0-release.apk`](artifacts/aj-movie-ai-1.0.0-release.apk) · [Google Drive](https://drive.google.com/file/d/18s2H150ms0uk5dVPaCjG8-nukjozBApf/view) · [GitHub release](https://github.com/AJBOI-HUB/rea/releases/tag/aj-movie-ai-v1.0.0) | Install this one. 214,295 bytes. |
-| Debug APK (unminified, debuggable) | [`android/artifacts/aj-movie-ai-1.0.0-debug.apk`](artifacts/aj-movie-ai-1.0.0-debug.apk) · [Google Drive](https://drive.google.com/file/d/1Id67cD---lvpO5D3jeH0kYzeb-k80WOd/view) | For `adb logcat` debugging. 1,074,654 bytes. |
+| **Release APK 1.0.1 (R8-minified, signed)** | [`artifacts/aj-movie-ai-1.0.1-release.apk`](artifacts/aj-movie-ai-1.0.1-release.apk) · [Google Drive](https://drive.google.com/file/d/1yzKWOsaaQdKiKukpBd8scrZ6X8tzQj3R/view) · [GitHub release](https://github.com/AJBOI-HUB/rea/releases/tag/aj-movie-ai-v1.0.1) | Install this one. 222,487 bytes. |
+| Debug APK 1.0.1 (unminified, debuggable) | [`artifacts/aj-movie-ai-1.0.1-debug.apk`](artifacts/aj-movie-ai-1.0.1-debug.apk) · [Google Drive](https://drive.google.com/file/d/1i5N8QUqhhR4tB5TrChDng8jJDK0WfBDI/view) | For `adb logcat` debugging. 1,086,942 bytes. |
 
-Direct Drive downloads (public links, 214 KB / 1.1 MB):
+Direct Drive downloads:
 
-* release — <https://drive.google.com/uc?export=download&id=18s2H150ms0uk5dVPaCjG8-nukjozBApf>
-* debug — <https://drive.google.com/uc?export=download&id=1Id67cD---lvpO5D3jeH0kYzeb-k80WOd>
+* release — <https://drive.google.com/uc?export=download&id=1yzKWOsaaQdKiKukpBd8scrZ6X8tzQj3R>
+* debug — <https://drive.google.com/uc?export=download&id=1i5N8QUqhhR4tB5TrChDng8jJDK0WfBDI>
 
-SHA-256 — release `2c10283a24b226eaffc613997b3719473295e0f53547b86c639e8c59c53e92ae`,
-debug `7c1eb5a053bbcdcd70d6f1055d1d3af741af3141fd09ef89f644b2256376fb94`.
+SHA-256 — release `4f704fe97034a00a65d3590cc4dcad322af45ecfdb46b745cbd2e99ab0366382`,
+debug `5e49cdaf90784f86cd1860f737ef070b90c04ff6d8ffeaff43efb7554af67a15`.
+
+### Prove captions work in ten seconds (no microphone)
+
+After installing: **Home → “Test captions on screen”** (or *Diagnostics → Caption overlay
+self-test*). Four captions are drawn through the real overlay window, style and translator over
+whatever app you switch to. If they appear, the renderer, permissions and overlay are fine and any
+remaining problem is the speech engine — the app then tells you which one (microphone silent,
+model missing, provider refused).
+
+### What changed in 1.0.1
+
+* **Fixed:** language auto-detect (on by default) mislabelled short French/Spanish/German
+  sentences — French was labelled English and Spanish Portuguese, so translations were requested
+  with the wrong language pair and foreign dialogue stayed untranslated. The detector now splits
+  hyphenated/elided words, weighs diacritics, and breaks ties deterministically (hint first,
+  then a fixed priority order) instead of depending on hash-map order.
+* **Added:** on-device caption self-test (Home, Diagnostics, and the floating panel).
+* **Added:** silent-microphone watchdog — 7 s of silence while captioning now produces an
+  actionable message instead of a silent no-op.
+* **Fixed:** a recogniser that stops sending partial results no longer leaves a frozen
+  hypothesis on screen (partials expire after 2.6 s).
+* **Fixed:** on Android 14, if the OS refuses the `microphone` foreground-service type for a
+  background start, the app says so and stops instead of running a session that can only capture
+  silence.
 
 ```bash
 adb install -r android/artifacts/aj-movie-ai-1.0.0-release.apk

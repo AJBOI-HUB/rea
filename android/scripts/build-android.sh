@@ -33,8 +33,8 @@ TOOLCHAIN="${AJ_TOOLCHAIN:-$HOME/.cache/aj-toolchain}"
 mkdir -p "$TOOLCHAIN"
 
 PACKAGE="${AJ_PACKAGE:-ai.ajmovie.assistant}"
-VERSION_CODE=1
-VERSION_NAME="1.0.0"
+VERSION_CODE=2
+VERSION_NAME="1.0.1"
 MIN_SDK=26
 TARGET_SDK=34
 PKG="ai.ajmovie.assistant"

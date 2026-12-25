@@ -47,6 +47,9 @@ class AssistantPanel(private val context: Context, private val host: Host) {
         fun beginReposition()
         fun requestInternalAudio()
         fun setRepositioning(active: Boolean)
+
+        /** Draws a short scripted caption run over the current screen so the user can see it. */
+        fun testCaptions()
     }
 
     enum class StylePreset(val label: String) {
@@ -330,6 +333,8 @@ class AssistantPanel(private val context: Context, private val host: Host) {
             gravity = Gravity.CENTER_VERTICAL
         }
         actions.addView(Ui.ghostButton(context, "Move caption", Ui.BLUE) { host.beginReposition() })
+        actions.addView(Ui.horizontalSpacer(context, 6f))
+        actions.addView(Ui.ghostButton(context, "Test captions", Ui.GREEN) { host.testCaptions() })
         actions.addView(Ui.horizontalSpacer(context, 6f))
         actions.addView(Ui.ghostButton(context, "Full editor", Ui.PURPLE) { host.openStyleEditor() })
         card.addView(actions, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {

@@ -42,6 +42,43 @@ object DiagnosticsScreen {
         page.addView(state)
         page.addView(Ui.spacer(activity, 12f))
 
+        val captionTest = Ui.card(activity)
+        captionTest.addView(Parts.cardTitle(activity, "Caption overlay self-test"))
+        captionTest.addView(
+            Ui.caption(
+                activity,
+                "Draws four scripted captions through the real overlay renderer (same window, " +
+                    "style and translator as live captions). Use it to prove captions appear before " +
+                    "blaming the speech engine.",
+                Ui.TEXT_DIM
+            )
+        )
+        val testRow = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, Ui.dp(activity, 10f), 0, 0)
+        }
+        testRow.addView(Ui.ghostButton(activity, "Show test captions", Ui.GREEN) {
+            if (!OverlayPermission.canDraw(activity)) {
+                Ui.toast(activity, "Grant \"Display over other apps\" first")
+                activity.ensureOverlay()
+            } else {
+                FloatingAssistantService.testCaptions(activity)
+                Ui.toast(activity, "Watch your screen — 4 test captions")
+            }
+        })
+        captionTest.addView(testRow)
+        captionTest.addView(Ui.spacer(activity, 6f))
+        captionTest.addView(
+            Ui.caption(
+                activity,
+                "Nothing on screen? Check that \"Show subtitles\" is on, then run it again while " +
+                    "another app is open (the overlay lives above other apps, not inside this one).",
+                Ui.TEXT_FAINT
+            )
+        )
+        page.addView(captionTest)
+        page.addView(Ui.spacer(activity, 12f))
+
         val device = Ui.card(activity)
         device.addView(Parts.cardTitle(activity, "Device & permissions"))
         device.addView(Parts.keyValue(activity, "Android", "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})"))

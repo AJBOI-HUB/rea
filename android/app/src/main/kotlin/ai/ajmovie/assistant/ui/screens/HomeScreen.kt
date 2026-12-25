@@ -86,7 +86,24 @@ object HomeScreen {
         )
         row.addView(Ui.horizontalSpacer(activity, 8f))
         row.addView(Ui.ghostButton(activity, "Setup & gestures", Ui.PURPLE) { activity.navigate("floating") })
-        page.addView(row)
+        page.addView(Ui.hScroll(activity, row))
+        page.addView(Ui.spacer(activity, 8f))
+
+        // One-tap proof that captions can be drawn at all: four scripted lines through the real
+        // overlay renderer, so a problem is either "the overlay works, the engine needs fixing"
+        // or "the overlay itself is not showing".
+        val testRow = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
+        testRow.addView(Ui.ghostButton(activity, "Test captions on screen", Ui.GREEN) {
+            if (OverlayPermission.canDraw(activity)) {
+                FloatingAssistantService.testCaptions(activity)
+                Ui.toast(activity, "Watch the screen — 4 test captions")
+            } else {
+                Ui.toast(activity, "Grant \"Display over other apps\" first")
+                activity.ensureOverlay { FloatingAssistantService.testCaptions(activity) }
+            }
+        })
+        page.addView(testRow)
+        page.addView(Ui.caption(activity, "Draws sample captions over whatever app you open next — no microphone needed.", Ui.TEXT_FAINT))
         page.addView(Ui.spacer(activity, 16f))
 
         // -------------------------------------------------------------- status

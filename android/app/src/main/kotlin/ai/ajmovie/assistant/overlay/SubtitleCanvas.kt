@@ -1,9 +1,8 @@
 package ai.ajmovie.assistant.overlay
 
+import ai.ajmovie.assistant.core.CaptionText
 import ai.ajmovie.assistant.core.SubtitleCue
-import ai.ajmovie.assistant.core.SubtitleMode
 import ai.ajmovie.assistant.core.SubtitleStyle
-import ai.ajmovie.assistant.core.TextPolish
 import ai.ajmovie.assistant.ui.Ui
 import android.content.Context
 import android.graphics.Canvas
@@ -82,27 +81,18 @@ class SubtitleCanvas(context: Context) : View(context) {
     }
 
     private fun buildText(cue: SubtitleCue?, partial: String?): SpannableString {
-        val original = cue?.text ?: partial ?: ""
-        val translation = cue?.translation
-        val showOriginal = style.mode != SubtitleMode.TRANSLATED || translation.isNullOrBlank()
-        val showTranslation = style.mode != SubtitleMode.ORIGINAL && !translation.isNullOrBlank()
-
-        val sb = StringBuilder()
-        if (showOriginal && original.isNotBlank()) sb.append(original.trim())
-        // Uppercasing is only meaningful for scripts that have letter case; Arabic, Hebrew and
-        // CJK captions keep their original casing (see TextPolish.hasLetterCase).
-        val upperCase = style.uppercaseTranslation && TextPolish.hasLetterCase(translation ?: "")
-        val rendered = if (upperCase) translation!!.uppercase() else translation
-        if (showTranslation && rendered != null) {
-            if (sb.isNotEmpty()) sb.append('\n')
-            sb.append(rendered)
-        }
-        val span = SpannableString(sb.toString())
-        if (showTranslation && rendered != null) {
-            val start = span.length - rendered.length
-            span.setSpan(ForegroundColorSpan(style.translationColor), start, span.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            span.setSpan(RelativeSizeSpan(0.86f), start, span.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            span.setSpan(StyleSpan(Typeface.ITALIC), start, span.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        // The composition (mode handling, uppercase rules, translation boundary) lives in
+        // core.CaptionText so the JVM tests can assert exactly what will be drawn here.
+        val composed = CaptionText.compose(cue, partial, style.mode, style.uppercaseTranslation)
+        val span = SpannableString(composed.text)
+        if (composed.hasTranslation) {
+            val start = composed.translationStart
+            span.setSpan(
+                ForegroundColorSpan(style.translationColor), start, composed.translationEnd,
+                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+            )
+            span.setSpan(RelativeSizeSpan(0.86f), start, composed.translationEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            span.setSpan(StyleSpan(Typeface.ITALIC), start, composed.translationEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
         return span
     }

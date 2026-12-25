@@ -79,8 +79,32 @@ compensation slider (±3 s) instead of pretending it is real-time.
   subtitles (PGS/VobSub) are out of scope.
 * No casting, no PiP, no playlist/queue.
 
+## 7b. If captions do not appear, this is the order to check
+
+The app now tells you which of these it is, instead of doing nothing:
+
+1. **Run Home → "Test captions on screen".** Four scripted captions are drawn through the real
+   overlay renderer. Nothing on screen ⇒ it is the overlay, not the engine: check "Show subtitles"
+   is on, that *Display over other apps* is granted, and that you are looking at another app (the
+   caption window lives above other apps).
+2. **Silent microphone watchdog.** While captioning, if the microphone delivers no energy for
+   ~7 s the panel and Diagnostics show: *"Microphone has been silent for 7s…"* with the two usual
+   causes (nothing playing / another app holding the microphone / Android blocked a background
+   start). This state used to be indistinguishable from a crash.
+3. **Android 14 background-start rule.** A microphone foreground service may only be *started*
+   while the app is visible. Starting captioning from the floating panel over another app can be
+   refused by the OS; the app then says so and stops rather than capturing silence. Reliable
+   order: open AJ Movie AI → *Start captions* → switch back to your film. The assistant keeps the
+   microphone in the background from there.
+4. **Recogniser model.** *Models* queries `checkRecognitionSupport()` for the exact language. If it
+   says "not supported", no amount of retrying will help on that phone.
+5. **Provider.** Translation failures appear per caption (`Translated N of M · X failed`) and in
+   Diagnostics, never as a silent blank second line.
+
 ## 8. Overlay behaviour
 
+* Captions are drawn in one overlay window with a maximal ~6.5 s visible hold; a stalled
+  recogniser hypothesis expires after 2.6 s so it cannot freeze on screen.
 * One caption layer and one panel at a time; the panel is a separate overlay window, so it cannot
   become a real dialog (deliberate: dialogs cannot be shown from a service reliably).
 * Some OEM ROMs (MIUI, ColorOS, EMUI, OxygenOS) kill overlay services aggressively. Diagnostics

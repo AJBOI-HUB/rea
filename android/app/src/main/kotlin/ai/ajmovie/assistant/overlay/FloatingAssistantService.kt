@@ -4,6 +4,7 @@ import ai.ajmovie.assistant.app.SessionController
 import ai.ajmovie.assistant.capture.ProjectionConsentActivity
 import ai.ajmovie.assistant.core.ALog
 import ai.ajmovie.assistant.core.AudioSource
+import ai.ajmovie.assistant.core.CaptionAssembler
 import ai.ajmovie.assistant.core.EngineMode
 import ai.ajmovie.assistant.core.EngineStatus
 import ai.ajmovie.assistant.core.LanguageCatalog
@@ -11,6 +12,7 @@ import ai.ajmovie.assistant.core.Prefs
 import ai.ajmovie.assistant.core.SecureStore
 import ai.ajmovie.assistant.core.SubtitleCue
 import ai.ajmovie.assistant.core.SubtitleLibraryStore
+import ai.ajmovie.assistant.ai.TranslationService
 import ai.ajmovie.assistant.ui.MainActivity
 import ai.ajmovie.assistant.ui.Ui
 import android.Manifest
@@ -64,6 +66,7 @@ class FloatingAssistantService : Service(), SessionController.Listener, Assistan
         const val ACTION_START_PROJECTION = "ai.ajmovie.action.START_PROJECTION"
         const val ACTION_TOGGLE_SUBTITLES = "ai.ajmovie.action.TOGGLE_SUBTITLES"
         const val ACTION_STOP_SERVICE = "ai.ajmovie.action.STOP_SERVICE"
+        const val ACTION_TEST_CAPTIONS = "ai.ajmovie.action.TEST_CAPTIONS"
 
         const val EXTRA_RESULT_CODE = "result_code"
         const val EXTRA_RESULT_DATA = "result_data"
@@ -111,6 +114,9 @@ class FloatingAssistantService : Service(), SessionController.Listener, Assistan
             }.onFailure { ALog.e("Service", "startWithProjection failed", it) }
         }
 
+        /** Shows a scripted caption run over whatever is on screen (renderer self-test). */
+        fun testCaptions(context: Context) = send(context, ACTION_TEST_CAPTIONS)
+
         fun stop(context: Context) {
             context.stopService(Intent(context, FloatingAssistantService::class.java))
         }
@@ -130,6 +136,11 @@ class FloatingAssistantService : Service(), SessionController.Listener, Assistan
     private var repositionTimer: Runnable? = null
     private var lastLevelPush = 0L
     private var screenReceiver: BroadcastReceiver? = null
+    private val io = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+        Thread(r, "aj-caption-test").apply { isDaemon = true }
+    }
+    private var partialClearRunnable: Runnable? = null
+    private var selfTestRunning = false
 
     private val prefsListener: () -> Unit = {
         main.post {
@@ -179,6 +190,7 @@ class FloatingAssistantService : Service(), SessionController.Listener, Assistan
                 updateNotification(force = true)
             }
             ACTION_START_PROJECTION -> handleProjectionResult()
+            ACTION_TEST_CAPTIONS -> runCaptionSelfTest()
             ACTION_STOP_SERVICE -> {
                 stopCaptions()
                 stopSelf()
@@ -194,6 +206,8 @@ class FloatingAssistantService : Service(), SessionController.Listener, Assistan
         SessionController.removeListener(this)
         runCatching { SessionController.stop() }
         repositionTimer?.let { main.removeCallbacks(it) }
+        partialClearRunnable?.let { main.removeCallbacks(it) }
+        io.shutdownNow()
         unregisterScreenReceiver()
         releaseProjection()
         subtitleWindow?.detach()
@@ -430,7 +444,19 @@ class FloatingAssistantService : Service(), SessionController.Listener, Assistan
         val types = if (source == AudioSource.INTERNAL)
             ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
         else ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
-        startForegroundCompat(buildNotification(), types)
+        val typed = startForegroundCompat(buildNotification(), types)
+        if (!typed && source == AudioSource.MIC) {
+            // Android 14+ only grants microphone access to a foreground service that carries the
+            // microphone type, and only allows that start while the app itself is visible.
+            publishError(
+                "Android blocked the microphone for this background start, so captions would stay " +
+                    "empty. Open AJ Movie AI, press Start captions there, then switch back to your " +
+                    "film — the assistant keeps running with the microphone in the background."
+            )
+            bubbleView?.setActive(false)
+            panel?.refreshDynamic(status())
+            return
+        }
 
         val started = SessionController.start(this, projection)
         bubbleView?.setActive(started)
@@ -631,6 +657,8 @@ class FloatingAssistantService : Service(), SessionController.Listener, Assistan
             Toast.LENGTH_LONG
         ).show()
         repositionTimer?.let { main.removeCallbacks(it) }
+        partialClearRunnable?.let { main.removeCallbacks(it) }
+        io.shutdownNow()
         val timer = Runnable { setRepositioning(false) }
         repositionTimer = timer
         main.postDelayed(timer, 10_000)
@@ -673,16 +701,98 @@ class FloatingAssistantService : Service(), SessionController.Listener, Assistan
 
     override fun onPartial(text: String) {
         main.post {
-            if (Prefs.subtitlesVisible && !SessionController.isRunning.not()) {
-                subtitleWindow?.showCue(null, text)
-            }
+            if (!Prefs.subtitlesVisible || !SessionController.isRunning) return@post
+            subtitleWindow?.showCue(null, text)
+            // A recogniser that stops sending partials (silence, engine hiccup) must not leave a
+            // frozen hypothesis on screen: drop it after a couple of seconds.
+            partialClearRunnable?.let { main.removeCallbacks(it) }
+            val runnable = Runnable { subtitleWindow?.clear() }
+            partialClearRunnable = runnable
+            main.postDelayed(runnable, 2600L)
         }
+    }
+
+
+    // ------------------------------------------------------------- caption self-test
+    override fun testCaptions() = runCaptionSelfTest()
+
+    /**
+     * Draws a scripted caption run through the real renderer (same window, same canvas, same
+     * style resolution, same translator), so the overlay can be verified in ten seconds without
+     * having to start a recognition session first. Announced as a test on screen and in a toast;
+     * it never writes to the session transcript.
+     */
+    private fun runCaptionSelfTest() {
+        if (selfTestRunning) return
+        if (!OverlayPermission.canDraw(this)) {
+            publishError("Overlay permission is required to show captions.")
+            return
+        }
+        if (SessionController.isRunning) {
+            toast("Stop the live captions first, then run the test.")
+            return
+        }
+        selfTestRunning = true
+        val target = Prefs.targetLang.ifBlank { "fr-FR" }
+        val assembler = CaptionAssembler(
+            sessionStartMs = System.currentTimeMillis(),
+            sourceLanguage = { "en-US" },
+            targetLanguage = { target },
+            autoDetect = { false }
+        )
+        val script = listOf(
+            "AJ Movie AI caption test — line one.",
+            "Captions sit above any app, wherever you moved them.",
+            "Style, size and colours come from your subtitle settings.",
+            "Translations use the provider you selected."
+        )
+        val started = System.currentTimeMillis()
+        val cues = script.mapIndexedNotNull { index, line ->
+            assembler.final(line, "en-US", started + index * 1800L + 1000L)
+        }
+        val translator = TranslationService.forSelection(
+            selected = Prefs.translator,
+            libreUrl = Prefs.libreUrl,
+            libreKey = SecureStore.get(this, SecureStore.KEY_LIBRE),
+            openAiBase = Prefs.openAiBase,
+            openAiKey = SecureStore.get(this, SecureStore.KEY_OPENAI),
+            chatModel = Prefs.chatModel,
+            myMemoryEmail = Prefs.myMemoryEmail
+        )
+        subtitleWindow?.setVisible(true)
+        toast("Caption self-test — watch the screen")
+        ALog.d("Service", "caption self-test: ${cues.size} cues, target=$target")
+
+        cues.forEachIndexed { index, cue ->
+            main.postDelayed({
+                if (!selfTestRunning) return@postDelayed
+                subtitleWindow?.showCue(cue, null)
+                io.execute {
+                    val result = runCatching { translator.translateBlocking(cue.text, "en-US", target) }
+                        .getOrNull() ?: return@execute
+                    val updated = assembler.withTranslation(cue, result.text, result.error)
+                    if (updated != null) main.post { subtitleWindow?.showCue(updated, null) }
+                }
+            }, index * 1800L)
+        }
+        main.postDelayed({
+            selfTestRunning = false
+            subtitleWindow?.clear()
+            subtitleWindow?.setVisible(Prefs.subtitlesVisible)
+            runCatching { translator.shutdown() }
+            ALog.d("Service", "caption self-test finished")
+        }, cues.size * 1800L + 1800L)
+    }
+
+    private fun toast(message: String) {
+        runCatching { Toast.makeText(this, message, Toast.LENGTH_SHORT).show() }
     }
 
     private var clearRunnable: Runnable? = null
 
     private fun scheduleCueClear(cue: SubtitleCue) {
         clearRunnable?.let { main.removeCallbacks(it) }
+        partialClearRunnable?.let { main.removeCallbacks(it) }
         val holdMs = max(1600L, cue.endMs - cue.startMs + 1200L)
         val runnable = Runnable { subtitleWindow?.clear() }
         clearRunnable = runnable
@@ -760,16 +870,27 @@ class FloatingAssistantService : Service(), SessionController.Listener, Assistan
     private fun servicePendingIntent(action: String): PendingIntent =
         PendingIntent.getService(this, action.hashCode(), Intent(this, FloatingAssistantService::class.java).setAction(action), pendingFlags())
 
-    private fun startForegroundCompat(notification: Notification, type: Int) {
+    /**
+     * Starts (or re-types) the foreground notification.
+     *
+     * Returns false when Android refused the requested service type and we fell back to an
+     * untyped notification. That distinction matters on Android 14: a microphone capture that
+     * runs without the microphone type receives silence, so the caller must tell the user
+     * instead of running a session that can never produce a caption.
+     */
+    private fun startForegroundCompat(notification: Notification, type: Int): Boolean {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && type != 0) {
+            var typedOk = false
             runCatching { startForeground(NOTIFICATION_ID, notification, type) }
+                .onSuccess { typedOk = true }
                 .onFailure {
-                    ALog.w("Service", "typed startForeground failed, falling back", it)
-                    startForeground(NOTIFICATION_ID, notification)
+                    ALog.w("Service", "typed startForeground($type) refused by the OS", it)
+                    runCatching { startForeground(NOTIFICATION_ID, notification) }
                 }
-        } else {
-            startForeground(NOTIFICATION_ID, notification)
+            return typedOk
         }
+        startForeground(NOTIFICATION_ID, notification)
+        return true
     }
 
     private fun updateNotification(force: Boolean) {
