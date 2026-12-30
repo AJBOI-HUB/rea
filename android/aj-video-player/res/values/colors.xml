@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="aj_black">#08080C</color>
+    <color name="aj_graphite">#12121A</color>
+    <color name="aj_graphite_light">#1B1B26</color>
+    <color name="aj_graphite_border">#262633</color>
+    <color name="aj_purple">#8B5CF6</color>
+    <color name="aj_purple_dark">#6D28D9</color>
+    <color name="aj_purple_light">#A78BFA</color>
+    <color name="aj_purple_glow">#B99CF8</color>
+    <color name="aj_white">#F5F5FA</color>
+    <color name="aj_grey">#9A9AA8</color>
+    <color name="aj_grey_dark">#6A6A78</color>
+    <color name="aj_green">#34D399</color>
+    <color name="aj_red">#F87171</color>
+    <color name="aj_scrim">#99000000</color>
+    <color name="aj_surface">#16161F</color>
+    <color name="aj_surface_variant">#1F1F2B</color>
+    <color name="aj_on_surface">#EDEDF5</color>
+    <color name="aj_on_surface_variant">#A7A7B6</color>
+    <color name="aj_outline">#2C2C3A</color>
+    <color name="aj_primary">#8B5CF6</color>
+    <color name="aj_primary_dark">#5B21B6</color>
+    <color name="aj_accent">#A855F7</color>
+</resources>

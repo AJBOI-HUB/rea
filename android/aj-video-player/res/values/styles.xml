@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.AJ" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:colorPrimary">@color/aj_purple</item>
+        <item name="android:colorPrimaryDark">@color/aj_black</item>
+        <item name="android:colorAccent">@color/aj_purple</item>
+        <item name="android:windowBackground">@color/aj_black</item>
+        <item name="android:statusBarColor">@color/aj_black</item>
+        <item name="android:navigationBarColor">@color/aj_black</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:textColorPrimary">@color/aj_on_surface</item>
+        <item name="android:textColorSecondary">@color/aj_on_surface_variant</item>
+    </style>
+
+    <style name="Theme.AJ.Player" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:statusBarColor">@android:color/black</item>
+        <item name="android:navigationBarColor">@android:color/black</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <style name="Theme.AJ.Fullscreen" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/aj_black</item>
+        <item name="android:statusBarColor">@color/aj_black</item>
+        <item name="android:navigationBarColor">@color/aj_black</item>
+    </style>
+</resources>

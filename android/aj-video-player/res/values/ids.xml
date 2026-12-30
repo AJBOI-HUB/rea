@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="aj_thumb_tag" type="id" />
+    <item name="aj_nav_home" type="id" />
+    <item name="aj_nav_folders" type="id" />
+    <item name="aj_nav_recent" type="id" />
+    <item name="aj_nav_fav" type="id" />
+    <item name="aj_nav_private" type="id" />
+</resources>
