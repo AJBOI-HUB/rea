@@ -91,7 +91,8 @@ public class LibraryStore {
     }
 
     public boolean gridView() {
-        return prefs.getBoolean("grid", true);
+        // Default: compact list rows that fit the phone screen; grid is one tap away.
+        return prefs.getBoolean("grid", false);
     }
 
     public void setGridView(boolean grid) {

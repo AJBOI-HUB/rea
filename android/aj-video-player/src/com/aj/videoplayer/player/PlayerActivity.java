@@ -7,11 +7,14 @@ import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
+import android.database.Cursor;
 import android.media.AudioManager;
 import android.media.MediaPlayer;
 import android.media.PlaybackParams;
 import android.net.Uri;
+import android.provider.MediaStore;
 import android.os.Bundle;
+import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
@@ -37,8 +40,11 @@ import com.aj.videoplayer.vault.EncryptedMediaDataSource;
 import com.aj.videoplayer.vault.VaultManager;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
 import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -387,14 +393,169 @@ public class PlayerActivity extends Activity implements SurfaceHolder.Callback {
             MediaInspector.Result result = video.vault && vaultSource != null
                     ? MediaInspector.inspect(vaultSource)
                     : MediaInspector.inspect(this, video.uri);
+            // Auto subtitles: find a matching external .srt next to the video (true for
+            // regular library files). Vault videos rely on embedded tracks only.
+            final String[] autoLabel = new String[1];
+            final List<SrtParser.Cue> autoExternal = video.vault
+                    ? null : findAutoExternalSubtitles(autoLabel);
             runOnUiThread(() -> {
                 inspectedAudio = result.audio;
                 inspectedSubs = result.subtitles;
-                if (!inspectedSubs.isEmpty() && !subs.hasCues()) {
-                    selectEmbeddedSub(0);
+                if (subs.hasCues()) return;
+                // Respect a previous global "subtitles off" choice; otherwise auto-enable.
+                if (!store.subtitlesEnabled()) return;
+                if (autoExternal != null && !autoExternal.isEmpty()) {
+                    externalSubLabel = autoLabel[0];
+                    activeSubTrack = -2;
+                    subs.setCues(autoExternal, externalSubLabel);
+                    showHud("Subtitles on (auto)");
+                    return;
+                }
+                if (!inspectedSubs.isEmpty()) {
+                    selectEmbeddedSub(bestEmbeddedSubtitleIndex());
                 }
             });
         });
+    }
+
+    /** Picks the embedded track matching the phone language, then English, then the first. */
+    private int bestEmbeddedSubtitleIndex() {
+        String lang = java.util.Locale.getDefault().getLanguage();
+        if (lang != null && lang.length() >= 2) {
+            String prefix = lang.substring(0, 2).toUpperCase(java.util.Locale.US);
+            for (int i = 0; i < inspectedSubs.size(); i++) {
+                if (inspectedSubs.get(i).label.toUpperCase(java.util.Locale.US).startsWith(prefix)) return i;
+            }
+        }
+        for (int i = 0; i < inspectedSubs.size(); i++) {
+            if (inspectedSubs.get(i).label.toUpperCase(java.util.Locale.US).startsWith("EN")) return i;
+        }
+        return 0;
+    }
+
+    private static int autoSubRank(String name, String stem) {
+        String low = name.toLowerCase(java.util.Locale.US);
+        if (low.equals(stem.toLowerCase(java.util.Locale.US) + ".srt")) return 0;
+        String lang = java.util.Locale.getDefault().getLanguage().toLowerCase(java.util.Locale.US);
+        if (lang.length() >= 2 && low.contains("." + lang + ".")) return 1;
+        if (low.contains(".en.")) return 2;
+        return 3;
+    }
+
+    private File directVideoDir() {
+        if (video == null || video.path == null) return null;
+        if (video.path.startsWith("/")) return new File(video.path).getParentFile();
+        if (!video.path.isEmpty()) {
+            return new File(Environment.getExternalStorageDirectory(), video.path);
+        }
+        return null;
+    }
+
+    private String readTextFile(File f) {
+        InputStream in = null;
+        try {
+            in = new FileInputStream(f);
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+            return out.toString("UTF-8");
+        } catch (Exception e) {
+            return "";
+        } finally {
+            if (in != null) try {
+                in.close();
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
+    /**
+     * Automatically looks for an external .srt that belongs to this movie: a subtitle file in
+     * the same folder whose name starts with the video name (e.g. "Movie.en.srt"). Tries
+     * MediaStore first (scoped storage), then a direct file lookup. Runs on a background thread.
+     */
+    private List<SrtParser.Cue> findAutoExternalSubtitles(String[] labelOut) {
+        if (video == null || video.vault || video.name == null) return null;
+        final String stem = Format.stripExtension(video.name);
+        if (stem.isEmpty()) return null;
+
+        // 1) MediaStore Files: same relative folder, DISPLAY_NAME like "<stem>%.srt".
+        try {
+            String relDir = (video.path != null && !video.path.startsWith("/")) ? video.path : null;
+            if (relDir != null) {
+                Uri filesUri = MediaStore.Files.getContentUri("external");
+                String[] projection = {
+                        MediaStore.Files.FileColumns._ID,
+                        MediaStore.Files.FileColumns.DISPLAY_NAME};
+                String selection = MediaStore.Files.FileColumns.RELATIVE_PATH + "=?"
+                        + " AND " + MediaStore.Files.FileColumns.DISPLAY_NAME + " LIKE ?";
+                List<Uri> uris = new ArrayList<>();
+                List<String> names = new ArrayList<>();
+                Cursor c = getContentResolver().query(filesUri, projection, selection,
+                        new String[]{relDir, stem + "%.srt"},
+                        MediaStore.Files.FileColumns.DISPLAY_NAME + " ASC");
+                if (c != null) {
+                    try {
+                        int idCol = c.getColumnIndex(MediaStore.Files.FileColumns._ID);
+                        int nameCol = c.getColumnIndex(MediaStore.Files.FileColumns.DISPLAY_NAME);
+                        while (c.moveToNext()) {
+                            String n = nameCol >= 0 ? c.getString(nameCol) : null;
+                            if (n == null || idCol < 0) continue;
+                            if (!n.toLowerCase(java.util.Locale.US).endsWith(".srt")) continue;
+                            uris.add(Uri.withAppendedPath(filesUri, String.valueOf(c.getLong(idCol))));
+                            names.add(n);
+                        }
+                    } finally {
+                        c.close();
+                    }
+                }
+                List<Integer> order = new ArrayList<>();
+                for (int i = 0; i < names.size(); i++) order.add(i);
+                Collections.sort(order, (a, b) -> {
+                    int r = Integer.compare(autoSubRank(names.get(a), stem), autoSubRank(names.get(b), stem));
+                    return r != 0 ? r : names.get(a).compareToIgnoreCase(names.get(b));
+                });
+                for (int idx : order) {
+                    List<SrtParser.Cue> cues = SrtParser.parse(readText(uris.get(idx)));
+                    if (!cues.isEmpty()) {
+                        labelOut[0] = names.get(idx);
+                        return cues;
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        }
+
+        // 2) Direct file fallback (full-path videos / permissive storage).
+        try {
+            File dir = directVideoDir();
+            if (dir != null && dir.isDirectory()) {
+                final String stemLow = stem.toLowerCase(java.util.Locale.US);
+                File[] found = dir.listFiles((d, n) -> {
+                    String low = n.toLowerCase(java.util.Locale.US);
+                    return low.startsWith(stemLow) && low.endsWith(".srt");
+                });
+                if (found != null && found.length > 0) {
+                    List<Integer> order = new ArrayList<>();
+                    for (int i = 0; i < found.length; i++) order.add(i);
+                    Collections.sort(order, (a, b) -> {
+                        int r = Integer.compare(autoSubRank(found[a].getName(), stem),
+                                autoSubRank(found[b].getName(), stem));
+                        return r != 0 ? r : found[a].getName().compareToIgnoreCase(found[b].getName());
+                    });
+                    for (int idx : order) {
+                        List<SrtParser.Cue> cues = SrtParser.parse(readTextFile(found[idx]));
+                        if (!cues.isEmpty()) {
+                            labelOut[0] = found[idx].getName();
+                            return cues;
+                        }
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return null;
     }
 
     @Override
@@ -907,8 +1068,9 @@ public class PlayerActivity extends Activity implements SurfaceHolder.Callback {
                     return true;
                 }
                 if (!locked) {
-                    if (controlsVisible) setControlsVisible(false);
-                    else showControls();
+                    // Single tap on the picture pauses/resumes play confidently.
+                    // Pausing also brings the controls up and keeps them visible.
+                    togglePlay();
                 }
                 return true;
             }
@@ -1056,10 +1218,9 @@ public class PlayerActivity extends Activity implements SurfaceHolder.Callback {
                 }
                 case MotionEvent.ACTION_UP:
                 case MotionEvent.ACTION_CANCEL:
-                    if (touchMode == 0) {
-                        // Tap handled by GestureDetector; ensure controls show immediately.
-                        showControls();
-                    }
+                    // Tap: GestureDetector's onSingleTapConfirmed toggles play/pause.
+                    // (Previously this forced the controls visible on every tap-up, which
+                    // fought the tap handling and made pausing feel unreliable.)
                     break;
             }
             return true;

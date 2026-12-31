@@ -31,15 +31,17 @@ public class VideoAdapter extends BaseAdapter {
     private final ThumbnailLoader thumbs;
     private final LibraryStore store;
     private final Callbacks cb;
+    private final int layoutRes;
     private List<Video> items;
 
     public VideoAdapter(Context ctx, ThumbnailLoader thumbs, LibraryStore store,
-                        List<Video> items, Callbacks cb) {
+                        List<Video> items, Callbacks cb, int layoutRes) {
         this.ctx = ctx;
         this.thumbs = thumbs;
         this.store = store;
         this.items = items;
         this.cb = cb;
+        this.layoutRes = layoutRes;
     }
 
     public void setItems(List<Video> items) {
@@ -66,8 +68,8 @@ public class VideoAdapter extends BaseAdapter {
     public View getView(int position, View convert, ViewGroup parent) {
         View v = convert;
         ViewHolder h;
-        if (v == null) {
-            v = View.inflate(ctx, R.layout.item_video, null);
+        if (v == null || !(v.getTag() instanceof ViewHolder)) {
+            v = View.inflate(ctx, layoutRes, null);
             h = new ViewHolder(v);
             v.setTag(h);
         } else {

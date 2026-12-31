@@ -206,11 +206,13 @@ public class MainActivity extends Activity implements VideoAdapter.Callbacks {
     }
 
     private void setupAdapters() {
-        homeAdapter = new VideoAdapter(this, thumbs, store, new ArrayList<>(), this);
-        recentAdapter = new VideoAdapter(this, thumbs, store, new ArrayList<>(), this);
-        favAdapter = new VideoAdapter(this, thumbs, store, new ArrayList<>(), this);
-        folderDetailAdapter = new VideoAdapter(this, thumbs, store, new ArrayList<>(), this);
-        vaultAdapter = new VideoAdapter(this, thumbs, store, new ArrayList<>(), this);
+        // List mode uses compact rows that fit the phone; grid mode uses poster cards.
+        int itemLayout = store.gridView() ? R.layout.item_video : R.layout.item_video_row;
+        homeAdapter = new VideoAdapter(this, thumbs, store, new ArrayList<>(), this, itemLayout);
+        recentAdapter = new VideoAdapter(this, thumbs, store, new ArrayList<>(), this, itemLayout);
+        favAdapter = new VideoAdapter(this, thumbs, store, new ArrayList<>(), this, itemLayout);
+        folderDetailAdapter = new VideoAdapter(this, thumbs, store, new ArrayList<>(), this, itemLayout);
+        vaultAdapter = new VideoAdapter(this, thumbs, store, new ArrayList<>(), this, itemLayout);
         folderAdapter = new FolderAdapter(this, thumbs, folders);
         gridHome.setAdapter(homeAdapter);
         gridRecent.setAdapter(recentAdapter);
@@ -270,7 +272,8 @@ public class MainActivity extends Activity implements VideoAdapter.Callbacks {
         findViewById(R.id.btn_sort).setOnClickListener(v -> openSortDialog());
         findViewById(R.id.btn_view).setOnClickListener(v -> {
             store.setGridView(!store.gridView());
-            applyGridColumns();
+            setupAdapters();
+            refreshAll();
             toast(store.gridView() ? "Grid view" : "List view");
         });
         findViewById(R.id.btn_refresh).setOnClickListener(v -> {

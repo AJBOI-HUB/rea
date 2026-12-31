@@ -4,7 +4,7 @@ Premium, fully offline native Android video player — cinematic black/graphite 
 
 ## Install
 
-Download **`release/AJ-Video-Player-v1.0.2.apk`** (328,534 bytes, SHA-256 `947bae34b209ff71727d13fc013d2ae4ff7f48830e9aa5cad0eee978034e99b7` (v1.0.2)), copy it to your phone and open it. Android may ask you to allow installs from the source — that is normal for a directly installed APK. No account, ads, subscriptions, or internet connection are used. The app declares **no INTERNET permission**.
+Download **`release/AJ-Video-Player-v1.0.3.apk`** (328,534 bytes, SHA-256 `03c152e21450f2d08b9365f19d480d4825614f2f3dd32b021db222ab3b305165` (v1.0.3)), copy it to your phone and open it. Android may ask you to allow installs from the source — that is normal for a directly installed APK. No account, ads, subscriptions, or internet connection are used. The app declares **no INTERNET permission**.
 
 - Package: `com.aj.videoplayer`
 - minSdk 24 (Android 7+) · targetSdk 36 (Android 16) · compileSdk 37
@@ -12,7 +12,7 @@ Download **`release/AJ-Video-Player-v1.0.2.apk`** (328,534 bytes, SHA-256 `947ba
 
 ## Features
 
-**Library** — MediaStore auto-discovery with SAF browse fallback, thumbnails, folders, Recent, Favourites, search, sorting (date/name/duration/size), grid/list view, rescan, continue-watching card, and resume positions.
+**Library** — MediaStore auto-discovery with SAF browse fallback, thumbnails, folders, Recent, Favourites, search, sorting (date/name/duration/size), compact list rows by default (grid toggle in the top bar), rescan, continue-watching card, and resume positions.
 
 **Player** — VLC-style display: auto-rotation to the video orientation, immersive full-screen, Best fit / Fill (crop) / Stretch / Original / 16:9 / 4:3 / 16:10 / 1:1 aspect modes (tap **Fit**), pinch-to-zoom with drag-to-pan, face video Play/pause, ±10 s buttons and double-tap seek, left-side brightness gesture, right-side volume gesture, horizontal-scrub gesture, seek bar, playback speed 0.5×–2×, portrait/landscape + fullscreen, auto-hiding controls, screen lock, sleep timer, audio-track selection, embedded + external SRT subtitles with size/position/±60 s sync, and graceful codec-error handling.
 
