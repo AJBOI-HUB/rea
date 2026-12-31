@@ -8,7 +8,7 @@ Date: 2026-12-30 · Device target: Realme C75x / Android 16 · Package: `com.aj.
 |---|---|
 | APK | `release/AJ-Video-Player-v1.0.4.apk` |
 | Size | 328,534 bytes |
-| SHA-256 | `b7da5d83d04e1045b8fec0cdfe22b985db1e220389ce49e509783f70bfeeae4e` |
+| SHA-256 | `b7da5d83d04e1045b8fec0cdfe26b985db1e220389ce49e509783f70bfeeae4e` |
 | versionCode / versionName | 5 / 1.0.4 |
 | minSdk / targetSdk / compileSdk | 24 / 36 / 37 |
 | Permissions | READ_MEDIA_VIDEO, READ_MEDIA_AUDIO, READ_EXTERNAL_STORAGE (≤32), WAKE_LOCK — **no INTERNET** |
