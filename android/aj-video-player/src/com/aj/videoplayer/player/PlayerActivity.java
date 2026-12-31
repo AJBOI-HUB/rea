@@ -6,6 +6,7 @@ import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
+import android.content.res.Configuration;
 import android.media.AudioManager;
 import android.media.MediaPlayer;
 import android.media.PlaybackParams;
@@ -21,6 +22,7 @@ import android.view.SurfaceView;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
+import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.SeekBar;
@@ -47,6 +49,24 @@ public class PlayerActivity extends Activity implements SurfaceHolder.Callback {
     private static final float[] SPEEDS = {0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 2.0f};
     private static final int REQ_EXTERNAL_SUB = 4021;
     private static final int AUTO_HIDE_MS = 3500;
+
+    // VLC-style display modes
+    private static final int DISPLAY_BEST_FIT = 0;
+    private static final int DISPLAY_FILL = 1;
+    private static final int DISPLAY_STRETCH = 2;
+    private static final int DISPLAY_ORIGINAL = 3;
+    private static final int DISPLAY_16_9 = 4;
+    private static final int DISPLAY_4_3 = 5;
+    private static final int DISPLAY_16_10 = 6;
+    private static final int DISPLAY_1_1 = 7;
+    private static final String[] DISPLAY_LABELS = {
+            "Best fit", "Fill screen (crop)", "Stretch to fill", "Original size",
+            "Aspect 16:9", "Aspect 4:3", "Aspect 16:10", "Aspect 1:1"};
+    private static final String[] DISPLAY_SHORT = {
+            "Fit", "Fill", "Stretch", "Original", "16:9", "4:3", "16:10", "1:1"};
+    private static final int ROT_AUTO = 0;
+    private static final int ROT_PORTRAIT = 1;
+    private static final int ROT_LANDSCAPE = 2;
     private static Video sPending;
 
     public static void launch(Context ctx, Video video) {
@@ -71,8 +91,9 @@ public class PlayerActivity extends Activity implements SurfaceHolder.Callback {
     private TextView titleView, timeText, subtitleView, hudView;
     private SeekBar seekbar;
     private ImageButton btnPlay, btnBack, btnLock, btnSettings, btnRew, btnFwd;
-    private ImageButton btnSubs, btnAudio, btnSleep, btnFullscreen;
-    private Button btnSpeed, btnFav;
+    private ImageButton btnSubs, btnAudio, btnSleep, btnFullscreen, btnRotate;
+    private Button btnSpeed, btnFav, btnDisplay;
+    private View playerRoot;
     private View lockOverlay;
     private ImageButton btnUnlock;
     private SubtitleController subs;
@@ -92,6 +113,24 @@ public class PlayerActivity extends Activity implements SurfaceHolder.Callback {
     private int activeSubTrack = -1; // -1 = external or off
     private String externalSubLabel;
     private AudioManager audioManager;
+
+    // Display fit state
+    private int displayMode = DISPLAY_BEST_FIT;
+    private int orientationOverride = ROT_AUTO;
+    private boolean autoOrientationApplied;
+    private float pinchZoom = 1f;
+    private float baseScaleX = 1f;
+    private float baseScaleY = 1f;
+    private float panX;
+    private float panY;
+    private float pinchStartDist;
+    private float pinchStartZoom = 1f;
+    private float pinchLastMidX;
+    private float pinchLastMidY;
+    private float panLastX;
+    private float panLastY;
+    private boolean pinchActive;
+    private boolean suppressTap;
 
     private final Runnable ticker = new Runnable() {
         @Override
@@ -155,8 +194,10 @@ public class PlayerActivity extends Activity implements SurfaceHolder.Callback {
         sPending = null;
 
         bindViews();
-        fullscreen = getResources().getConfiguration().orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE;
-        applyFullscreenFlags();
+        displayMode = store.displayMode();
+        updateDisplayButton();
+        // Immersive by default so the video gets the maximum phone screen area (VLC-style).
+        setPlayerImmersive(true);
         subs = new SubtitleController(subtitleView, store);
         titleView.setText(video.name);
         updateSpeedButton();
@@ -172,6 +213,7 @@ public class PlayerActivity extends Activity implements SurfaceHolder.Callback {
     }
 
     private void bindViews() {
+        playerRoot = findViewById(R.id.player_root);
         surfaceView = findViewById(R.id.video_surface);
         gestureLayer = findViewById(R.id.gesture_layer);
         topBar = findViewById(R.id.top_bar);
@@ -194,6 +236,8 @@ public class PlayerActivity extends Activity implements SurfaceHolder.Callback {
         btnFullscreen = findViewById(R.id.btn_fullscreen);
         btnSpeed = findViewById(R.id.btn_speed);
         btnFav = findViewById(R.id.btn_fav);
+        btnDisplay = findViewById(R.id.btn_display);
+        btnRotate = findViewById(R.id.btn_rotate);
         lockOverlay = findViewById(R.id.lock_overlay);
         btnUnlock = findViewById(R.id.btn_unlock);
 
@@ -209,6 +253,8 @@ public class PlayerActivity extends Activity implements SurfaceHolder.Callback {
         btnAudio.setOnClickListener(v -> openAudioMenu());
         btnSleep.setOnClickListener(v -> openSleepMenu());
         btnFullscreen.setOnClickListener(v -> toggleFullscreen());
+        btnDisplay.setOnClickListener(v -> openDisplayMenu());
+        btnRotate.setOnClickListener(v -> cycleRotation());
         btnFav.setOnClickListener(v -> {
             boolean next = !store.isFavourite(stateKey());
             store.setFavourite(stateKey(), next);
@@ -253,8 +299,10 @@ public class PlayerActivity extends Activity implements SurfaceHolder.Callback {
             if (w > 0 && h > 0) {
                 video.width = w;
                 video.height = h;
-                // Fit screen while preserving aspect ratio; black bars keep the cinematic look.
-                m.setVideoScalingMode(MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT);
+                // VLC-style: rotate to the video's orientation once, then fit to this screen.
+                maybeAutoOrientToVideo();
+                applyDisplayMode(false);
+                handler.postDelayed(() -> applyDisplayMode(false), 120);
             }
         });
         mp.setOnBufferingUpdateListener((m, pct) -> seekbar.setSecondaryProgress(
@@ -302,6 +350,12 @@ public class PlayerActivity extends Activity implements SurfaceHolder.Callback {
                 }
                 long dur = m.getDuration();
                 if (dur > 0) video.durationMs = dur;
+                if (m.getVideoWidth() > 0 && m.getVideoHeight() > 0) {
+                    video.width = m.getVideoWidth();
+                    video.height = m.getVideoHeight();
+                }
+                maybeAutoOrientToVideo();
+                applyDisplayMode(false);
                 long resume = store.rememberPosition() ? store.resumeMs(stateKey()) : 0;
                 if (resume > 1500 && dur > 0 && resume < dur - 2500) {
                     m.seekTo((int) resume);
@@ -349,6 +403,7 @@ public class PlayerActivity extends Activity implements SurfaceHolder.Callback {
         if (mp != null) {
             try {
                 mp.setDisplay(h);
+                applyDisplayMode(false);
                 if (resumeAfterPause) {
                     mp.start();
                     resumeAfterPause = false;
@@ -361,6 +416,17 @@ public class PlayerActivity extends Activity implements SurfaceHolder.Callback {
 
     @Override
     public void surfaceChanged(SurfaceHolder h, int format, int width, int height) {
+        if (width > 0 && height > 0 && video != null && video.width > 0 && video.height > 0) {
+            applyDisplayMode(false);
+        }
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        // Screen turned (auto/manual): refit the picture to the new dimensions.
+        if (surfaceView != null) surfaceView.post(() -> applyDisplayMode(false));
+        handler.postDelayed(() -> applyDisplayMode(false), 120);
     }
 
     @Override
@@ -564,12 +630,63 @@ public class PlayerActivity extends Activity implements SurfaceHolder.Callback {
     }
 
     private void toggleFullscreen() {
-        fullscreen = !fullscreen;
-        setRequestedOrientation(fullscreen
-                ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-                : ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+        if (!fullscreen) {
+            setPlayerImmersive(true);
+            requestVideoOrientation();
+        } else {
+            setPlayerImmersive(false);
+            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+            handler.postDelayed(() -> applyDisplayMode(false), 80);
+        }
+        showControls();
+    }
+
+    private void setPlayerImmersive(boolean on) {
+        fullscreen = on;
         applyFullscreenFlags();
-        btnFullscreen.setImageResource(fullscreen ? R.drawable.ic_fullscreen_exit : R.drawable.ic_fullscreen);
+        if (btnFullscreen != null) {
+            btnFullscreen.setImageResource(on ? R.drawable.ic_fullscreen_exit : R.drawable.ic_fullscreen);
+        }
+    }
+
+    /** VLC-style auto rotation: turn the phone to match the video for the largest picture. */
+    private void requestVideoOrientation() {
+        int target;
+        if (orientationOverride == ROT_PORTRAIT) {
+            target = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT;
+        } else if (orientationOverride == ROT_LANDSCAPE) {
+            target = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE;
+        } else if (video != null && video.width > 0 && video.height > 0) {
+            target = video.width > video.height
+                    ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                    : ActivityInfo.SCREEN_ORIENTATION_PORTRAIT;
+        } else {
+            target = ActivityInfo.SCREEN_ORIENTATION_SENSOR;
+        }
+        setRequestedOrientation(target);
+        handler.postDelayed(() -> applyDisplayMode(false), 80);
+    }
+
+    private void maybeAutoOrientToVideo() {
+        if (autoOrientationApplied) return;
+        autoOrientationApplied = true;
+        if (fullscreen) requestVideoOrientation();
+    }
+
+    private String rotationLabel() {
+        switch (orientationOverride) {
+            case ROT_PORTRAIT: return "Portrait";
+            case ROT_LANDSCAPE: return "Landscape";
+            default: return "Auto (best fit)";
+        }
+    }
+
+    private void cycleRotation() {
+        orientationOverride = (orientationOverride + 1) % 3;
+        // Rotating only makes sense in immersive mode; enter it with the new orientation.
+        if (!fullscreen) setPlayerImmersive(true);
+        requestVideoOrientation();
+        showHud("Rotation: " + rotationLabel());
         showControls();
     }
 
@@ -584,6 +701,189 @@ public class PlayerActivity extends Activity implements SurfaceHolder.Callback {
         } else {
             getWindow().getDecorView().setSystemUiVisibility(0);
         }
+    }
+
+    // ---- VLC-style display fit engine ----
+    private void updateDisplayButton() {
+        if (btnDisplay != null) {
+            int m = Math.max(0, Math.min(DISPLAY_SHORT.length - 1, displayMode));
+            btnDisplay.setText(DISPLAY_SHORT[m]);
+        }
+    }
+
+    private void openDisplayMenu() {
+        String[] labels = {
+                "Best fit (whole picture, no crop)",
+                "Fill screen (crop edges)",
+                "Stretch to fill screen",
+                "Original size (1:1 pixels)",
+                "Aspect 16:9",
+                "Aspect 4:3",
+                "Aspect 16:10",
+                "Aspect 1:1 (square)"};
+        new AlertDialog.Builder(this)
+                .setTitle("Video display")
+                .setSingleChoiceItems(labels, displayMode, (d, which) -> {
+                    displayMode = which;
+                    store.setDisplayMode(which);
+                    updateDisplayButton();
+                    applyDisplayMode(true);
+                    d.dismiss();
+                })
+                .show();
+    }
+
+    private static int[] rectInside(int cw, int ch, float aspect) {
+        if (cw <= 0 || ch <= 0 || aspect <= 0) return new int[]{cw, ch};
+        if ((float) cw / ch > aspect) return new int[]{Math.max(1, Math.round(ch * aspect)), ch};
+        return new int[]{cw, Math.max(1, Math.round(cw / aspect))};
+    }
+
+    private static int[] rectCovering(int cw, int ch, float aspect) {
+        if (cw <= 0 || ch <= 0 || aspect <= 0) return new int[]{cw, ch};
+        if ((float) cw / ch > aspect) return new int[]{cw, Math.max(1, Math.round(cw / aspect))};
+        return new int[]{Math.max(1, Math.round(ch * aspect)), ch};
+    }
+
+    private int containerWidth() {
+        if (playerRoot != null && playerRoot.getWidth() > 0) return playerRoot.getWidth();
+        return getResources().getDisplayMetrics().widthPixels;
+    }
+
+    private int containerHeight() {
+        if (playerRoot != null && playerRoot.getHeight() > 0) return playerRoot.getHeight();
+        return getResources().getDisplayMetrics().heightPixels;
+    }
+
+    private void applyDisplayMode(boolean announce) {
+        if (surfaceView == null) return;
+        int vw = video != null ? video.width : 0;
+        int vh = video != null ? video.height : 0;
+        if (mp != null) {
+            try {
+                int w = mp.getVideoWidth();
+                int h = mp.getVideoHeight();
+                if (w > 0 && h > 0) {
+                    vw = w;
+                    vh = h;
+                    if (video != null) {
+                        video.width = w;
+                        video.height = h;
+                    }
+                }
+            } catch (IllegalStateException ignored) {
+            }
+        }
+        int cw = containerWidth();
+        int ch = containerHeight();
+        // A new fit or a rotation starts from an unzoomed picture.
+        pinchZoom = 1f;
+        panX = 0;
+        panY = 0;
+        baseScaleX = 1f;
+        baseScaleY = 1f;
+
+        int w;
+        int h;
+        int scalingMode = MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT;
+        if (vw <= 0 || vh <= 0 || cw <= 0 || ch <= 0) {
+            w = FrameLayout.LayoutParams.MATCH_PARENT;
+            h = FrameLayout.LayoutParams.MATCH_PARENT;
+        } else {
+            float videoAspect = (float) vw / vh;
+            int[] rect;
+            switch (displayMode) {
+                case DISPLAY_FILL:
+                    rect = rectCovering(cw, ch, videoAspect);
+                    scalingMode = MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING;
+                    break;
+                case DISPLAY_STRETCH:
+                    rect = rectInside(cw, ch, videoAspect);
+                    baseScaleX = (float) cw / Math.max(1, rect[0]);
+                    baseScaleY = (float) ch / Math.max(1, rect[1]);
+                    break;
+                case DISPLAY_ORIGINAL:
+                    rect = new int[]{vw, vh};
+                    break;
+                case DISPLAY_16_9:
+                    rect = rectInside(cw, ch, 16f / 9f);
+                    scalingMode = MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING;
+                    break;
+                case DISPLAY_4_3:
+                    rect = rectInside(cw, ch, 4f / 3f);
+                    scalingMode = MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING;
+                    break;
+                case DISPLAY_16_10:
+                    rect = rectInside(cw, ch, 16f / 10f);
+                    scalingMode = MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING;
+                    break;
+                case DISPLAY_1_1:
+                    rect = rectInside(cw, ch, 1f);
+                    scalingMode = MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING;
+                    break;
+                case DISPLAY_BEST_FIT:
+                default:
+                    rect = rectInside(cw, ch, videoAspect);
+                    break;
+            }
+            w = rect[0];
+            h = rect[1];
+        }
+
+        android.view.ViewGroup.LayoutParams cur = surfaceView.getLayoutParams();
+        if (!(cur instanceof FrameLayout.LayoutParams) || cur.width != w || cur.height != h) {
+            surfaceView.setLayoutParams(new FrameLayout.LayoutParams(w, h, android.view.Gravity.CENTER));
+        }
+        int pivotW = w > 0 ? w : cw;
+        int pivotH = h > 0 ? h : ch;
+        surfaceView.setPivotX(pivotW / 2f);
+        surfaceView.setPivotY(pivotH / 2f);
+        applyTransform();
+        updateDisplayButton();
+        if (mp != null) {
+            try {
+                mp.setVideoScalingMode(scalingMode);
+            } catch (IllegalStateException ignored) {
+            }
+        }
+        if (announce) showHud(DISPLAY_LABELS[Math.max(0, Math.min(DISPLAY_LABELS.length - 1, displayMode))]
+                + " \u00b7 pinch to zoom");
+    }
+
+    private void applyTransform() {
+        if (surfaceView == null) return;
+        surfaceView.setScaleX(baseScaleX * pinchZoom);
+        surfaceView.setScaleY(baseScaleY * pinchZoom);
+        surfaceView.setTranslationX(panX);
+        surfaceView.setTranslationY(panY);
+    }
+
+    private void clampPan() {
+        android.view.ViewGroup.LayoutParams lp = surfaceView != null ? surfaceView.getLayoutParams() : null;
+        int cw = containerWidth();
+        int ch = containerHeight();
+        float viewW = lp != null && lp.width > 0 ? lp.width : cw;
+        float viewH = lp != null && lp.height > 0 ? lp.height : ch;
+        float scaledW = viewW * baseScaleX * pinchZoom;
+        float scaledH = viewH * baseScaleY * pinchZoom;
+        float maxX = Math.max(0f, (scaledW - cw) / 2f);
+        float maxY = Math.max(0f, (scaledH - ch) / 2f);
+        panX = Math.max(-maxX, Math.min(maxX, panX));
+        panY = Math.max(-maxY, Math.min(maxY, panY));
+    }
+
+    private void resetZoom() {
+        pinchZoom = 1f;
+        panX = 0;
+        panY = 0;
+        clampPan();
+        applyTransform();
+    }
+
+    private static float pointerDistance(MotionEvent e) {
+        float dx = e.getX(0) - e.getX(1);
+        float dy = e.getY(0) - e.getY(1);
+        return (float) Math.hypot(dx, dy);
     }
 
     private void showHud(String text) {
@@ -602,6 +902,10 @@ public class PlayerActivity extends Activity implements SurfaceHolder.Callback {
         final GestureDetector detector = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
             @Override
             public boolean onSingleTapConfirmed(MotionEvent e) {
+                if (pinchActive || suppressTap) {
+                    suppressTap = false;
+                    return true;
+                }
                 if (!locked) {
                     if (controlsVisible) setControlsVisible(false);
                     else showControls();
@@ -611,6 +915,10 @@ public class PlayerActivity extends Activity implements SurfaceHolder.Callback {
 
             @Override
             public boolean onDoubleTap(MotionEvent e) {
+                if (pinchActive || suppressTap) {
+                    suppressTap = false;
+                    return true;
+                }
                 if (locked) return false;
                 int third = gestureLayer.getWidth() / 3;
                 if (e.getX() < third) seekBy(-10_000);
@@ -623,6 +931,54 @@ public class PlayerActivity extends Activity implements SurfaceHolder.Callback {
 
         gestureLayer.setOnTouchListener((v, ev) -> {
             if (locked) return true;
+            int act = ev.getActionMasked();
+            // VLC-style pinch zoom (two fingers). Runs before single-finger gestures/taps.
+            if (act == MotionEvent.ACTION_POINTER_DOWN && ev.getPointerCount() >= 2) {
+                pinchActive = true;
+                suppressTap = true;
+                touchMode = 3;
+                pinchStartDist = pointerDistance(ev);
+                pinchStartZoom = pinchZoom;
+                pinchLastMidX = (ev.getX(0) + ev.getX(1)) / 2f;
+                pinchLastMidY = (ev.getY(0) + ev.getY(1)) / 2f;
+                return true;
+            }
+            if (pinchActive) {
+                if (act == MotionEvent.ACTION_MOVE && ev.getPointerCount() >= 2) {
+                    float dist = pointerDistance(ev);
+                    if (pinchStartDist > 0 && dist > 0) {
+                        pinchZoom = Math.max(1f, Math.min(5f, pinchStartZoom * dist / pinchStartDist));
+                    }
+                    float midX = (ev.getX(0) + ev.getX(1)) / 2f;
+                    float midY = (ev.getY(0) + ev.getY(1)) / 2f;
+                    panX += midX - pinchLastMidX;
+                    panY += midY - pinchLastMidY;
+                    pinchLastMidX = midX;
+                    pinchLastMidY = midY;
+                    clampPan();
+                    applyTransform();
+                    showHud("Zoom " + String.format(java.util.Locale.US, "%.1f\u00d7", pinchZoom));
+                    return true;
+                }
+                if (act == MotionEvent.ACTION_POINTER_UP || act == MotionEvent.ACTION_UP
+                        || act == MotionEvent.ACTION_CANCEL) {
+                    pinchActive = false;
+                    suppressTap = true;
+                    touchMode = 0;
+                    // Re-anchor the finger that is still down so the next move does not jump.
+                    if (act == MotionEvent.ACTION_POINTER_UP && ev.getPointerCount() > 1) {
+                        int upIndex = ev.getActionIndex();
+                        int remain = upIndex == 0 ? 1 : 0;
+                        touchStartX = ev.getX(remain);
+                        touchStartY = ev.getY(remain);
+                        touchLastY = ev.getY(remain);
+                        panLastX = touchStartX;
+                        panLastY = touchStartY;
+                    }
+                    return true;
+                }
+                return true;
+            }
             detector.onTouchEvent(ev);
             final float w = Math.max(1, gestureLayer.getWidth());
             final float h = Math.max(1, gestureLayer.getHeight());
@@ -631,6 +987,8 @@ public class PlayerActivity extends Activity implements SurfaceHolder.Callback {
                     touchStartX = ev.getX();
                     touchStartY = ev.getY();
                     touchLastY = ev.getY();
+                    panLastX = ev.getX();
+                    panLastY = ev.getY();
                     touchMode = 0;
                     touchStartVolume = audioManager != null
                             ? audioManager.getStreamVolume(AudioManager.STREAM_MUSIC) : 0;
@@ -648,6 +1006,16 @@ public class PlayerActivity extends Activity implements SurfaceHolder.Callback {
                     }
                     break;
                 case MotionEvent.ACTION_MOVE: {
+                    // While zoomed, one-finger drag pans the picture (VLC behaviour).
+                    if (pinchZoom > 1.01f && ev.getPointerCount() == 1) {
+                        panX += ev.getX() - panLastX;
+                        panY += ev.getY() - panLastY;
+                        panLastX = ev.getX();
+                        panLastY = ev.getY();
+                        clampPan();
+                        applyTransform();
+                        return true;
+                    }
                     float dx = ev.getX() - touchStartX;
                     float dy = ev.getY() - touchStartY;
                     if (touchMode == 0 && (Math.abs(dx) > 24 || Math.abs(dy) > 24)) {
@@ -710,6 +1078,9 @@ public class PlayerActivity extends Activity implements SurfaceHolder.Callback {
                 "Audio tracks",
                 "Sleep timer",
                 "Playback speed",
+                "Video display (fit / fill / aspect)\u2026",
+                "Screen rotation: " + rotationLabel(),
+                "Reset zoom",
                 "Screen lock",
                 "Toggle fullscreen",
                 "Restart from beginning",
@@ -724,20 +1095,26 @@ public class PlayerActivity extends Activity implements SurfaceHolder.Callback {
                         case 1: openAudioMenu(); break;
                         case 2: openSleepMenu(); break;
                         case 3: cycleSpeed(); openSpeedDialog(); break;
-                        case 4: setLocked(true); break;
-                        case 5: toggleFullscreen(); break;
+                        case 4: openDisplayMenu(); break;
+                        case 5: cycleRotation(); break;
                         case 6:
+                            resetZoom();
+                            showHud("Zoom reset");
+                            break;
+                        case 7: setLocked(true); break;
+                        case 8: toggleFullscreen(); break;
+                        case 9:
                             if (mp != null) {
                                 mp.seekTo(0);
                                 store.clearResume(stateKey());
                                 toast("Restarted from beginning");
                             }
                             break;
-                        case 7:
+                        case 10:
                             store.setRememberPosition(!store.rememberPosition());
                             toast("Resume positions " + (store.rememberPosition() ? "enabled" : "disabled"));
                             break;
-                        case 8: showVideoDetails(); break;
+                        case 11: showVideoDetails(); break;
                     }
                 })
                 .setNegativeButton("Close", null)
@@ -1001,6 +1378,8 @@ public class PlayerActivity extends Activity implements SurfaceHolder.Callback {
                 + "\nResolution: " + (video.width > 0 ? video.width + "×" + video.height : "Unknown")
                 + "\nSize: " + Format.size(video.sizeBytes)
                 + "\nAudio tracks: " + inspectedAudio.size()
+                + "\nDisplay: " + DISPLAY_LABELS[Math.max(0, Math.min(DISPLAY_LABELS.length - 1, displayMode))]
+                + " \u00b7 Rotation: " + rotationLabel()
                 + "\nEmbedded subtitle tracks: " + inspectedSubs.size()
                 + "\nSubtitles: " + subs.sourceLabel()
                 + (video.vault ? "\nStorage: AES-256-GCM encrypted (Android Keystore)" : "");

@@ -6,10 +6,10 @@ Date: 2026-12-30 · Device target: Realme C75x / Android 16 · Package: `com.aj.
 
 | Item | Value |
 |---|---|
-| APK | `release/AJ-Video-Player-v1.0.1.apk` |
+| APK | `release/AJ-Video-Player-v1.0.2.apk` |
 | Size | 328,534 bytes |
-| SHA-256 | `922d2fc33e97e96b43eb0ca8a473061affd1cb1777a9446a4aea671f3c624190` |
-| versionCode / versionName | 2 / 1.0.1 (hotfix) |
+| SHA-256 | `947bae34b209ff71727d13fc013d2ae4ff7f48830e9aa5cad0eee978034e99b7` |
+| versionCode / versionName | 3 / 1.0.2 |
 | minSdk / targetSdk / compileSdk | 24 / 36 / 37 |
 | Permissions | READ_MEDIA_VIDEO, READ_MEDIA_AUDIO, READ_EXTERNAL_STORAGE (≤32), WAKE_LOCK — **no INTERNET** |
 | Signing | RSA-2048, cert SHA-256 `1af96b5f010393963b981deab31fa249c6e786b82da3ba5a5308dba71f37e0b5` |
@@ -39,3 +39,7 @@ See `README.md` (codec support follows the device decoder; image-based subtitle 
 ## Post-release hotfix (v1.0.1)
 
 v1.0 crashed instantly on launch: `MainActivity.updateNavStyles()` passed a **drawable** resource ID (`R.drawable.nav_active_bg`) to `Resources.getColor()`, which throws during `onCreate` before the first frame. Fixed by using `setBackgroundResource(...)`. Also hardened startup: bottom-nav container corrected to horizontal (programmatic buttons now distribute width properly), the header logo changed from a questionable `<path>` inside `<layer-list>` to a proper vector drawable, and the splash overlay gained a hard 1.8s hide fallback. Rebuilt and re-verified (compile, apksigner v2/v3, zipalign, badging). Note: v1.0.1 is signed with a new keystore (the v1.0 key was not preserved), so uninstall v1.0 before installing v1.0.1. On-device launch still needs confirmation on the target phone.
+
+## v1.0.2 — VLC-style display fit
+
+User feedback: video did not use the phone screen well. The player always used `SCALE_TO_FIT` inside a full-screen surface in the current orientation, and the old fullscreen toggle always forced landscape. v1.0.2 adds a display engine: immersive by default, one-time auto-rotation to the video's orientation (landscape video -> landscape, portrait video -> portrait), explicit surface sizing for Best fit / Fill (crop) / Stretch / Original / 16:9 / 4:3 / 16:10 / 1:1 (persisted preference, **Fit** button + settings menu), a rotation cycle button (Auto/Portrait/Landscape), and two-finger pinch zoom (1x-5x) with drag-to-pan while zoomed. Refit on surface/config changes. Verified by compilation, apksigner v2/v3 (same certificate as v1.0.1, so it updates in place), zipalign and badging; on-device visual confirmation still pending on the target phone.

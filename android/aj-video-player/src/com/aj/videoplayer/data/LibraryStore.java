@@ -145,4 +145,13 @@ public class LibraryStore {
     public void setRememberPosition(boolean value) {
         prefs.edit().putBoolean("remember_pos", value).apply();
     }
+
+    // ---- Video display mode (VLC-style fit) ----
+    public int displayMode() {
+        return prefs.getInt("display_mode", 0); // 0 = best fit (default)
+    }
+
+    public void setDisplayMode(int mode) {
+        prefs.edit().putInt("display_mode", mode).apply();
+    }
 }

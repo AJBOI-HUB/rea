@@ -176,35 +176,54 @@
                 android:layout_width="wrap_content"
                 android:layout_height="40dp"
                 android:background="?android:attr/selectableItemBackgroundBorderless"
-                android:minWidth="56dp"
+                android:minWidth="48dp"
                 android:text="1.0×"
                 android:textAllCaps="false"
                 android:textColor="@color/aj_white"
-                android:textSize="13sp" />
+                android:textSize="12sp" />
 
             <ImageButton
                 android:id="@+id/btn_subtitles"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
                 android:background="?android:attr/selectableItemBackgroundBorderless"
                 android:contentDescription="Subtitles"
                 android:src="@drawable/ic_subtitles" />
 
             <ImageButton
                 android:id="@+id/btn_audio"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
                 android:background="?android:attr/selectableItemBackgroundBorderless"
                 android:contentDescription="Audio tracks"
                 android:src="@drawable/ic_audio" />
 
             <ImageButton
                 android:id="@+id/btn_sleep"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
                 android:background="?android:attr/selectableItemBackgroundBorderless"
                 android:contentDescription="Sleep timer"
                 android:src="@drawable/ic_sleep" />
+
+            <Button
+                android:id="@+id/btn_display"
+                android:layout_width="wrap_content"
+                android:layout_height="40dp"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:minWidth="52dp"
+                android:text="Fit"
+                android:textAllCaps="false"
+                android:textColor="@color/aj_white"
+                android:textSize="12sp" />
+
+            <ImageButton
+                android:id="@+id/btn_rotate"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:contentDescription="Rotate video (auto / portrait / landscape)"
+                android:src="@drawable/ic_rotate" />
 
             <View
                 android:layout_width="0dp"
@@ -213,8 +232,8 @@
 
             <Button
                 android:id="@+id/btn_fav"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
                 android:background="?android:attr/selectableItemBackgroundBorderless"
                 android:contentDescription="Favourite"
                 android:drawableTop="@drawable/ic_heart_border"
@@ -223,8 +242,8 @@
 
             <ImageButton
                 android:id="@+id/btn_fullscreen"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
                 android:background="?android:attr/selectableItemBackgroundBorderless"
                 android:contentDescription="Fullscreen"
                 android:src="@drawable/ic_fullscreen" />
