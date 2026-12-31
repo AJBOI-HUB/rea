@@ -433,9 +433,15 @@ public class PlayerActivity extends Activity implements SurfaceHolder.Callback {
         return 0;
     }
 
+    private static boolean isSubtitleFileName(String name) {
+        String low = name.toLowerCase(java.util.Locale.US);
+        return low.endsWith(".srt") || low.endsWith(".vtt") || low.endsWith(".ass");
+    }
+
     private static int autoSubRank(String name, String stem) {
         String low = name.toLowerCase(java.util.Locale.US);
-        if (low.equals(stem.toLowerCase(java.util.Locale.US) + ".srt")) return 0;
+        String stemLow = stem.toLowerCase(java.util.Locale.US);
+        if (low.equals(stemLow + ".srt") || low.equals(stemLow + ".vtt") || low.equals(stemLow + ".ass")) return 0;
         String lang = java.util.Locale.getDefault().getLanguage().toLowerCase(java.util.Locale.US);
         if (lang.length() >= 2 && low.contains("." + lang + ".")) return 1;
         if (low.contains(".en.")) return 2;
@@ -493,7 +499,7 @@ public class PlayerActivity extends Activity implements SurfaceHolder.Callback {
                 List<Uri> uris = new ArrayList<>();
                 List<String> names = new ArrayList<>();
                 Cursor c = getContentResolver().query(filesUri, projection, selection,
-                        new String[]{relDir, stem + "%.srt"},
+                        new String[]{relDir, stem + "%"},
                         MediaStore.Files.FileColumns.DISPLAY_NAME + " ASC");
                 if (c != null) {
                     try {
@@ -502,7 +508,7 @@ public class PlayerActivity extends Activity implements SurfaceHolder.Callback {
                         while (c.moveToNext()) {
                             String n = nameCol >= 0 ? c.getString(nameCol) : null;
                             if (n == null || idCol < 0) continue;
-                            if (!n.toLowerCase(java.util.Locale.US).endsWith(".srt")) continue;
+                            if (!isSubtitleFileName(n)) continue;
                             uris.add(Uri.withAppendedPath(filesUri, String.valueOf(c.getLong(idCol))));
                             names.add(n);
                         }
@@ -534,7 +540,7 @@ public class PlayerActivity extends Activity implements SurfaceHolder.Callback {
                 final String stemLow = stem.toLowerCase(java.util.Locale.US);
                 File[] found = dir.listFiles((d, n) -> {
                     String low = n.toLowerCase(java.util.Locale.US);
-                    return low.startsWith(stemLow) && low.endsWith(".srt");
+                    return low.startsWith(stemLow) && isSubtitleFileName(n);
                 });
                 if (found != null && found.length > 0) {
                     List<Integer> order = new ArrayList<>();
@@ -782,10 +788,10 @@ public class PlayerActivity extends Activity implements SurfaceHolder.Callback {
         lockOverlay.setVisibility(on ? View.VISIBLE : View.GONE);
         if (on) {
             setControlsVisible(false);
-            subtitleView.setVisibility(View.GONE);
+            if (subs != null) subs.setSuppressed(true);
             toast("Screen locked · tap the lock icon to unlock");
         } else {
-            subtitleView.setVisibility(View.VISIBLE);
+            if (subs != null) subs.setSuppressed(false);
             showControls();
         }
     }

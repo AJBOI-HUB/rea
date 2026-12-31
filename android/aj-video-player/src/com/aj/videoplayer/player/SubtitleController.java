@@ -14,6 +14,8 @@ public class SubtitleController {
     private List<SrtParser.Cue> cues = new ArrayList<>();
     private String sourceLabel = "Off";
     private boolean enabled;
+    private boolean suppressed;
+    private long lastPositionMs;
 
     public SubtitleController(TextView view, LibraryStore store) {
         this.view = view;
@@ -44,7 +46,16 @@ public class SubtitleController {
     public void setEnabled(boolean on) {
         this.enabled = on && !cues.isEmpty();
         store.setSubtitlesEnabled(on);
-        if (!this.enabled) view.setText("");
+        if (!this.enabled) {
+            view.setText("");
+            view.setVisibility(android.view.View.GONE);
+        }
+    }
+
+    /** Hides subtitles while the player screen is locked, without losing the current cue. */
+    public void setSuppressed(boolean suppressed) {
+        this.suppressed = suppressed;
+        render(lastPositionMs);
     }
 
     public void setScale(float scale) {
@@ -90,8 +101,10 @@ public class SubtitleController {
     }
 
     public void render(long positionMs) {
+        lastPositionMs = positionMs;
         if (!isEnabled()) {
             view.setText("");
+            view.setVisibility(android.view.View.GONE);
             return;
         }
         long adjusted = positionMs - (long) getSyncOffsetSec() * 1000L;
@@ -112,5 +125,7 @@ public class SubtitleController {
             if (adjusted <= c.endMs) found = c.text;
         }
         view.setText(found != null ? found : "");
+        // The view starts GONE in the layout: actually show it when a cue is on screen.
+        view.setVisibility(found != null && !suppressed ? android.view.View.VISIBLE : android.view.View.GONE);
     }
 }

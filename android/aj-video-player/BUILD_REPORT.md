@@ -6,10 +6,10 @@ Date: 2026-12-30 · Device target: Realme C75x / Android 16 · Package: `com.aj.
 
 | Item | Value |
 |---|---|
-| APK | `release/AJ-Video-Player-v1.0.3.apk` |
+| APK | `release/AJ-Video-Player-v1.0.4.apk` |
 | Size | 328,534 bytes |
-| SHA-256 | `03c152e21450f2d08b9365f19d480d4825614f2f3dd32b021db222ab3b305165` |
-| versionCode / versionName | 4 / 1.0.3 |
+| SHA-256 | `b7da5d83d04e1045b8fec0cdfe22b985db1e220389ce49e509783f70bfeeae4e` |
+| versionCode / versionName | 5 / 1.0.4 |
 | minSdk / targetSdk / compileSdk | 24 / 36 / 37 |
 | Permissions | READ_MEDIA_VIDEO, READ_MEDIA_AUDIO, READ_EXTERNAL_STORAGE (≤32), WAKE_LOCK — **no INTERNET** |
 | Signing | RSA-2048, cert SHA-256 `1af96b5f010393963b981deab31fa249c6e786b82da3ba5a5308dba71f37e0b5` |
@@ -49,3 +49,7 @@ User feedback: video did not use the phone screen well. The player always used `
 1. **Auto subtitles:** on playback start the player now (a) searches for a matching external `.srt` in the same folder (MediaStore Files by relative path + name prefix, then direct-file fallback; exact `name.srt` preferred, then phone-language suffix, then English), and (b) otherwise auto-selects the best embedded text track (phone language first, then English). A previous global subtitles-off choice is still respected. Previously embedded auto-selection existed but external files required manual picking and embedded always took track 0.
 2. **Tap-to-pause:** single tap on the picture now toggles play/pause (pausing shows and keeps the controls). Previously single tap only toggled control visibility, and an `ACTION_UP` handler forced controls visible on every tap-up, fighting the gesture detector. Double-tap left/right still seeks, double-tap centre still toggles play.
 3. **Homepage structure:** default view is now compact 96dp list rows (124x80dp thumbnail + title/meta) that fit the phone screen; the top-bar toggle switches to 2-column poster cards whose height was reduced 188dp -> 152dp so they no longer stretch full-screen. Verified by compilation, apksigner v2/v3 (same certificate, in-place update), zipalign, badging, and APK content checks (row layout + auto-subtitle code present in DEX). On-device confirmation still pending.
+
+## v1.0.4 — subtitle display + embedded extraction fix
+
+Two root-cause bugs remained after v1.0.3: (1) the subtitle TextView starts `GONE` in the layout and `SubtitleController` never set it visible, so cues could never appear on screen; (2) `MediaInspector` joined raw extractor sample bytes with newlines and fed them to the SRT parser without timestamps, which cannot work for container text tracks (MKV per-sample events, MP4 tx3g binary, WebVTT/ASS samples). Fixes: controller now toggles visibility with the active cue (and a suppressed state for screen-lock); extractor builds cues from per-sample timestamps with mime-specific decoding (tx3g length-prefixed text, ASS Dialogue timings, SRT/VTT timing blocks, plain per-sample text with next-sample end times); `SrtParser` gained ASS support and handles WebVTT cue-identifier lines; auto-match now accepts `.srt`/`.vtt`/`.ass`. Verification: clean build, apksigner v2/v3, zipalign, badging, DEX content checks, and a JVM run of `SrtParser` over SRT/VTT/ASS samples (all passed with expected cue times/text). On-device playback confirmation still pending.

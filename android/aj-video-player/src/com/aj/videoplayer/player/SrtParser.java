@@ -32,16 +32,21 @@ public class SrtParser {
             } catch (Exception ignored) {
             }
         }
+        if (content.contains("Dialogue:")) return parseAss(content);
         String[] blocks = content.split("\n{2,}");
         for (String block : blocks) {
             String[] lines = block.trim().split("\n");
             if (lines.length == 0) continue;
-            int idx = 0;
-            // Skip numeric cue index (or WEBVTT header).
-            String first = lines[0].trim();
-            if (first.startsWith("WEBVTT")) idx = 1;
-            else if (isNumber(first)) idx = 1;
-            if (idx >= lines.length) continue;
+            // Timing line may be preceded by a numeric index, a WebVTT cue
+            // identifier, or the WEBVTT header: find the line containing "-->".
+            int idx = -1;
+            for (int i = 0; i < lines.length; i++) {
+                if (lines[i].contains("-->")) {
+                    idx = i;
+                    break;
+                }
+            }
+            if (idx < 0) continue;
             String timing = lines[idx].trim();
             int arrow = timing.indexOf("-->");
             if (arrow < 0) continue;
@@ -61,6 +66,43 @@ public class SrtParser {
         }
         Collections.sort(cues, Comparator.comparingLong(c -> c.startMs));
         return cues;
+    }
+
+    /** Parses an ASS/SSA subtitle document (Dialogue lines). */
+    public static List<Cue> parseAss(String content) {
+        List<Cue> cues = new ArrayList<>();
+        if (content == null) return cues;
+        for (String rawLine : content.replace("\r", "\n").split("\n")) {
+            Cue c = parseDialogue(rawLine.trim());
+            if (c != null) cues.add(c);
+        }
+        Collections.sort(cues, Comparator.comparingLong(c -> c.startMs));
+        return cues;
+    }
+
+    /** Parses one ASS "Dialogue:" event. Text may contain commas, so split into max 10 parts. */
+    public static Cue parseDialogue(String line) {
+        if (line == null || !line.startsWith("Dialogue:")) return null;
+        String body = line.substring("Dialogue:".length());
+        String[] p = body.split(",", 10);
+        if (p.length < 10) return null;
+        long start = parseAssTime(p[1].trim());
+        long end = parseAssTime(p[2].trim());
+        if (start < 0 || end <= start) return null;
+        String text = clean(p[9].trim());
+        return text.isEmpty() ? null : new Cue(start, end, text);
+    }
+
+    private static long parseAssTime(String s) {
+        try {
+            String[] parts = s.split(":");
+            if (parts.length != 3) return -1;
+            return Long.parseLong(parts[0]) * 3600000L
+                    + Long.parseLong(parts[1]) * 60000L
+                    + (long) (Double.parseDouble(parts[2]) * 1000);
+        } catch (Exception e) {
+            return -1;
+        }
     }
 
     private static boolean isNumber(String s) {
@@ -90,10 +132,11 @@ public class SrtParser {
         }
     }
 
-    private static String clean(String line) {
+    public static String clean(String line) {
         // Strip simple SRT/HTML formatting tags and convert \N to newline.
         String s = line.replace("\\N", "\n").replace("\\n", "\n");
         s = s.replaceAll("<[^>]+>", "");
+        s = s.replaceAll("\\{[^}]*\\}", "");
         return s.replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
                 .replace("&#39;", "'").replace("&quot;", "\"").trim();
     }
