@@ -4,7 +4,7 @@ Premium, fully offline native Android video player — cinematic black/graphite 
 
 ## Install
 
-Download **`release/AJ-Video-Player-v1.0.apk`** (328,534 bytes, SHA-256 `a6918f684604c968b85d408a715849ea4379174b7de8b64c93b1da02596b28e4`), copy it to your phone and open it. Android may ask you to allow installs from the source — that is normal for a directly installed APK. No account, ads, subscriptions, or internet connection are used. The app declares **no INTERNET permission**.
+Download **`release/AJ-Video-Player-v1.0.1.apk`** (328,534 bytes, SHA-256 `922d2fc33e97e96b43eb0ca8a473061affd1cb1777a9446a4aea671f3c624190` (v1.0.1 hotfix — fixes a launch crash in the bottom-nav styling)), copy it to your phone and open it. Android may ask you to allow installs from the source — that is normal for a directly installed APK. No account, ads, subscriptions, or internet connection are used. The app declares **no INTERNET permission**.
 
 - Package: `com.aj.videoplayer`
 - minSdk 24 (Android 7+) · targetSdk 36 (Android 16) · compileSdk 37

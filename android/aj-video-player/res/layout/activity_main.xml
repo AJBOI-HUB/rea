@@ -684,11 +684,6 @@
         android:layout_width="match_parent"
         android:layout_height="62dp"
         android:background="@color/aj_graphite"
-        android:orientation="vertical">
+        android:orientation="horizontal" />
 
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:background="@color/aj_graphite_border" />
-    </LinearLayout>
 </LinearLayout>

@@ -192,7 +192,8 @@ public class MainActivity extends Activity implements VideoAdapter.Callbacks {
         for (int i = 0; i < navButtons.length; i++) {
             Button b = navButtons[i];
             boolean active = i == currentTab;
-            b.setBackgroundColor(active ? getResources().getColor(R.drawable.nav_active_bg) : 0);
+            if (active) b.setBackgroundResource(R.drawable.nav_active_bg);
+            else b.setBackgroundColor(0);
             b.setTextColor(getResources().getColor(active ? R.color.aj_purple_light : R.color.aj_grey));
             Drawable icon = getDrawable(navIcons[i]);
             if (icon != null) {
@@ -349,6 +350,11 @@ public class MainActivity extends Activity implements VideoAdapter.Callbacks {
             });
             splash.startAnimation(anim);
         }, 750);
+        // Hard fallback: never let the splash overlay trap the UI if the fade is interrupted.
+        ui.postDelayed(() -> {
+            splash.clearAnimation();
+            splash.setVisibility(View.GONE);
+        }, 1800);
     }
 
     private void requestStoragePermission() {

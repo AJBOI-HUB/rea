@@ -30,8 +30,8 @@ echo "== [2/7] aapt2 link =="
   --java "$GEN" \
   --min-sdk-version 24 \
   --target-sdk-version 36 \
-  --version-code 1 \
-  --version-name "1.0" \
+  --version-code 2 \
+  --version-name "1.0.1" \
   "$OUT/res.zip"
 
 echo "== [3/7] javac =="
@@ -67,9 +67,9 @@ fi
 "$BT/apksigner" sign \
   --ks "$KS" --ks-pass pass:ajvideo123 --key-pass pass:ajvideo123 \
   --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
-  --out "$ROOT/release/AJ-Video-Player-v1.0.apk" "$OUT/aligned.apk"
+  --out "$ROOT/release/AJ-Video-Player-v1.0.1.apk" "$OUT/aligned.apk"
 
 echo "== verify =="
-"$BT/apksigner" verify --print-certs "$ROOT/release/AJ-Video-Player-v1.0.apk" | head -5
-ls -la "$ROOT/release/AJ-Video-Player-v1.0.apk"
+"$BT/apksigner" verify --print-certs "$ROOT/release/AJ-Video-Player-v1.0.1.apk" | head -5
+ls -la "$ROOT/release/AJ-Video-Player-v1.0.1.apk"
 echo "BUILD OK"

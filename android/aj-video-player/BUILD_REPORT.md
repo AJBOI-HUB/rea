@@ -6,13 +6,13 @@ Date: 2026-12-30 · Device target: Realme C75x / Android 16 · Package: `com.aj.
 
 | Item | Value |
 |---|---|
-| APK | `release/AJ-Video-Player-v1.0.apk` |
+| APK | `release/AJ-Video-Player-v1.0.1.apk` |
 | Size | 328,534 bytes |
-| SHA-256 | `a6918f684604c968b85d408a715849ea4379174b7de8b64c93b1da02596b28e4` |
-| versionCode / versionName | 1 / 1.0 |
+| SHA-256 | `922d2fc33e97e96b43eb0ca8a473061affd1cb1777a9446a4aea671f3c624190` |
+| versionCode / versionName | 2 / 1.0.1 (hotfix) |
 | minSdk / targetSdk / compileSdk | 24 / 36 / 37 |
 | Permissions | READ_MEDIA_VIDEO, READ_MEDIA_AUDIO, READ_EXTERNAL_STORAGE (≤32), WAKE_LOCK — **no INTERNET** |
-| Signing | RSA-2048, cert SHA-256 `842f59cfd02118bcdb208fcc10676d248f3790f5f2f3880474f2e952c1edaf61` |
+| Signing | RSA-2048, cert SHA-256 `1af96b5f010393963b981deab31fa249c6e786b82da3ba5a5308dba71f37e0b5` |
 
 ## Verification actually performed in this environment
 
@@ -35,3 +35,7 @@ This sandbox has no Java/Android SDK preinstalled and Google/Maven/Gradle hosts 
 ## Known limitations
 
 See `README.md` (codec support follows the device decoder; image-based subtitle tracks unsupported; vault PIN unrecoverable by design).
+
+## Post-release hotfix (v1.0.1)
+
+v1.0 crashed instantly on launch: `MainActivity.updateNavStyles()` passed a **drawable** resource ID (`R.drawable.nav_active_bg`) to `Resources.getColor()`, which throws during `onCreate` before the first frame. Fixed by using `setBackgroundResource(...)`. Also hardened startup: bottom-nav container corrected to horizontal (programmatic buttons now distribute width properly), the header logo changed from a questionable `<path>` inside `<layer-list>` to a proper vector drawable, and the splash overlay gained a hard 1.8s hide fallback. Rebuilt and re-verified (compile, apksigner v2/v3, zipalign, badging). Note: v1.0.1 is signed with a new keystore (the v1.0 key was not preserved), so uninstall v1.0 before installing v1.0.1. On-device launch still needs confirmation on the target phone.
